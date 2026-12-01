@@ -41,6 +41,8 @@ labels.
 | 4. Apply fixes (review + manual testing) | C | default → mid typer / fast typer | dispatcher default, typers vary | `/mc:fix <description>` (per approved/observed fix) |
 | 5. Verify + merge         | B (resumed) | default            | `low`                                | run tests, push, merge                       |
 
+> Prefer one command? `/mc:autopilot` runs Phase 1 with you, then Phases 2–5 on its own through fresh subagents, and stops at a PR for you to merge — see [§ Autopilot](#autopilot--one-command-optional).
+
 Two streams feed Phase 4: formal **PR review findings** (Phase 3 output)
 and **manual testing findings** (you driving the feature in a browser /
 CLI / shell). Both funnel through `/mc:fix` so the tier discipline
@@ -437,6 +439,111 @@ Switch back to the execution session (the one that owns the branch):
 
 **Effort:** `low`. Test runs and `git push` need no reasoning budget;
 `low` is the cheapest effort setting.
+
+---
+
+## Autopilot — one command (optional)
+
+`/mc:autopilot [N]` runs Phase 1 with you exactly as `/mc:brainstorm`
+does. Once you approve the spec, it drives Phases 2–5 on its own
+through fresh subagents and stops at a PR for you to merge. Approve the
+spec and walk away.
+
+**The guarantee:** the manual flow above is unchanged; autopilot drives the same command files.
+The autopilot session is a *conductor*: it dispatches phase subagents,
+answers the commands' gates by a fixed policy, and reports. It never
+writes, reviews or fixes code itself and never reads a diff, so the
+brainstorm stays out of the code and the reviewer's eyes stay fresh.
+
+**Launcher:** `ap <N>` — the `i` flow, seeding `/mc:autopilot` instead
+of `/mc:brainstorm`. Tracked in martinciu/dotfiles#425.
+
+### How the manual steps map
+
+| Manual step today | What `/mc:autopilot` does |
+|---|---|
+| Session A: `/mc:brainstorm` | The same steps, in the autopilot session, which is the conductor |
+| Approve the plan; pick inline or SDD | Skipped. The conductor picks per the CLAUDE.md rule. Spec approval was the last gate |
+| Open session B, paste `/mc:execute` | A fresh subagent **E** runs `/mc:execute` (or SDD — see Phase 2) |
+| Open a fresh session C, paste `/mc:review` | A fresh subagent **R** runs `/mc:review` |
+| Reply "accept recommendations" to the review | The conductor sends R the same reply, via SendMessage |
+| C runs `/mc:fix` per approved finding | R does it, exactly as session C does today |
+| Answer `/mc:fix`'s "file an issue?" | The conductor answers "yes", accepting the recommendation. R files it as a follow-up issue (see Follow-up issues) |
+| Resume B to verify and push | The conductor resumes E via SendMessage |
+| Watch CI | The conductor waits on `gh pr checks` |
+| Merge | **The owner** |
+
+**Plan-exists entry.** When the feature bead already carries `plan:` and
+`review-note:` pins whose files exist, and no PR is open, autopilot
+skips the brainstorm and starts at execute — "brainstormed by hand
+yesterday, run the rest now".
+
+### Fix policy
+
+R's report gets the answer you'd usually give: **accept
+recommendations**. Apply-to-intent, grouped and unbucketed findings go
+through `/mc:fix`; *Drop* findings are skipped. Unapplied 🔴 findings
+never stop the run — they lead the final summary under "Decide before
+merge", because the merge is yours.
+
+### Follow-up issues
+
+Filed automatically by R for every *Defer* finding and every `/mc:fix`
+branch A/C item (its "file an issue?" is answered yes). R classifies
+each one:
+
+- **`quick-fix`** — no brainstorm needed — the whole issue can be done inline as one PR.
+  The body carries the fix sketch (`file:line`, Observed, Expected) and
+  the issue gets the `quick-fix` label.
+- **needs brainstorm** — an open design question or unclear intent; the
+  body names the question. Never labelled `quick-fix`. `/mc:fix` A/C
+  items are always this kind.
+
+The `quick-fix` label is created where it's missing; an existing one is
+used as it is. A duplicate check (`gh issue list --state all --search
+"<keywords>"`) runs before filing — a likely duplicate gets a comment
+and a link instead of a new issue.
+
+### One review round
+
+There is exactly **one review round**, as in the manual flow. Its fixes
+are checked by `/mc:fix`'s dispatcher and by Phase 5's tests and smoke
+test, not by a second review.
+
+### Smoke rule
+
+Smoke test **not possible → continue, flagged in the PR body and at the top of the summary; ran and failed → stop.**
+
+### Effort
+
+You may raise the session to `max` for the brainstorm; phase subagents
+never inherit it. Every dispatch sets `effort` explicitly: E (execute)
+and R (review) run at `high`, the verify fallback at `low`.
+
+### Stops
+
+The conductor ends its turn in the same session with
+`⏸ autopilot stopped — <step>: <reason>`, one state line and one
+question — no notifications. Answer there and it continues from that
+step. It stops when:
+
+- a PR is already open for the branch at entry;
+- E reports a design flaw, an unrecoverable test failure, a failed
+  smoke test it couldn't fix, or a failed push;
+- R reports an approved 🔴 as unfixable;
+- CI is red, didn't start, or is still pending after 30 min;
+- any phase subagent fails in a way the conductor can't classify.
+
+"No CI configured" counts as a pass, and is decided from the repo (no
+`.github/workflows/` files) — never from an empty check list right
+after a push.
+
+### The end
+
+A summary in the session: what to decide before merge, the PR and its
+CI status, what was fixed, the follow-up issues, what the reviewer
+dropped. The merge stays yours; run `bd close <feature>` after it, and
+type `/steward` to have the PR watched meanwhile.
 
 ---
 
