@@ -158,7 +158,8 @@ matches `mode`:
 
     <mode paragraph>
 
-    Report SMOKE as not-run when a smoke test isn't possible here, and as failed only when it ran, failed, and you couldn't fix it inline. Use STOP for anything that halted you: a design flaw in the plan, an unrecoverable test failure, or a question you need answered.
+    Report SMOKE as not-run when a smoke test isn't possible here, and as failed only when it ran, failed, and you couldn't fix it inline. A smoke test that isn't possible is not a STOP: report `SMOKE: not-run: <reason>` with `STOP: none`, and leave the bead and the PR as /mc:execute leaves them. Use STOP for anything else that halted you: a design flaw in the plan, an unrecoverable test failure, or a question you need answered.
+    When superpowers:finishing-a-development-branch presents its menu, the owner's answer is "Keep the branch as-is": /mc:execute's own Steps 4–5 transition the bead and open the PR. The base branch is the repo's default branch. Never merge locally and never discard the branch.
     End your final message with exactly these four lines:
     PR: #<number> | none
     SMOKE: passed | not-run: <reason> | failed: <reason>
@@ -171,17 +172,19 @@ Mode paragraph for an **inline** plan:
 
 Mode paragraph for an **SDD** plan:
 
-    Read `~/.claude/commands/mc/execute.md`. Do its Steps 1–2, run `superpowers:subagent-driven-development <plan_path>` in place of its Step 3, then do its Steps 4–5.
+    Read `~/.claude/commands/mc/execute.md`. Do its Steps 1–2, run `superpowers:subagent-driven-development <plan_path>` in place of its Step 3, then smoke-test as its Step 3 reminders require (fix smoke bugs inline and re-smoke until a pass is clean), then do its Steps 4–5.
 
-**Decisions on E's result** — read its four lines:
+**Decisions on E's result** — read its four lines, in this order:
 
-- `STOP` other than `none`, or `SMOKE: failed` → **Stop**.
-- `SMOKE: not-run` with `PR: none` → record the smoke gap for Step 7,
-  send E this exact message via SendMessage (with the reason filled in),
-  then apply these decisions again to its new four lines:
+- `SMOKE: not-run` with `PR: none`, and `STOP` is `none` or only says
+  the smoke test couldn't run → record the smoke gap for Step 7, send E
+  this exact message via SendMessage (with the reason filled in), then
+  apply these decisions again to its new four lines —
+  if they still show `PR: none`, **Stop**:
 
       Smoke test isn't possible here — that's accepted. Transition the feature bead to awaiting_review and open the PR, with this line in its body: `Smoke test not run: <reason>`. Then end with the same four result lines.
 
+- `STOP` other than `none`, or `SMOKE: failed` → **Stop**.
 - A PR number present → record it, record any `SMOKE: not-run` reason as
   the smoke gap, and go to **Step 4**.
 - Anything else (no result lines, or `PR: none` with nothing that
@@ -220,14 +223,23 @@ gates; don't edit it or judge the findings yourself:
     - Issue style: one emoji in the title, emoji-prefixed headings, "Parent: #<feature issue>", self-contained (no .superpowers/ paths, no "finding #N").
     - Commit the fixes. Do not push.
 
-    End your final message with one line per item:
-    FIXED: <bead-id|-> <severity-emoji> <title>
-    FILED: <url> <quick-fix|needs-brainstorm> <severity-emoji> <title>
-    LINKED: <existing-issue-url> <title>
-    DROPPED: <severity-emoji> <title>
-    UNFIXABLE: <severity-emoji> <title> — <reason>
+    End your final message with one line per finding in your report, each carrying the finding's number:
+    FIXED: #<n> <bead-id|-> <severity-emoji> <title>
+    FILED: #<n> <url> <quick-fix|needs-brainstorm> <severity-emoji> <title>
+    LINKED: #<n> <existing-issue-url> <severity-emoji> <title>
+    DROPPED: #<n> <severity-emoji> <title>
+    UNFIXABLE: #<n> <severity-emoji> <title> — <reason>
 
 If R's first message carries no report, **Stop** (unclassifiable failure).
+
+**Check R's result for completeness.** Every finding number in R's
+report must appear in exactly one result line; a report with no
+findings needs none. If numbers are missing, or R came back with a
+question instead of result lines, send R this once via SendMessage:
+
+    Continue: finish the remaining findings under the owner's rules above (any "file an issue?" is answered yes), then end with the result lines — one per finding in your report.
+
+Still incomplete after that → **Stop** (unclassifiable failure).
 
 **Decision on R's result lines:**
 
@@ -266,9 +278,11 @@ Resume E via SendMessage with this exact message:
 
 1. **"No CI configured" is decided from the repo, never from the PR:**
 
-       ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null
+       find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -1
 
-   It lists nothing → no CI is configured. Treat that as a pass, note
+   It prints nothing → no CI is configured. (Not a `*.yml *.yaml` glob:
+   zsh aborts the whole command when one pattern has no match, so a repo
+   with only `.yml` files would print nothing.) Treat that as a pass, note
    `no CI configured` for the summary, and skip the rest of this step.
 2. **Workflows exist → wait for the checks to register.** Right after a
    push, `gh pr checks` says `no checks reported`; on a repo with
@@ -333,7 +347,7 @@ What goes under each heading:
 
 - **⚠️ Decide before merge** — first, so it can't be missed:
   `Smoke test not run: <reason>` if a smoke gap was recorded; every 🔴
-  among the FILED and DROPPED lines; every other UNFIXABLE line (🟡 or 🟢).
+  among the FILED, LINKED and DROPPED lines; every UNFIXABLE line.
 - **🔗 PR** — the link, plus `CI green` or `no CI configured`.
 - **✅ Fixed** — the FIXED lines.
 - **📌 Follow-up issues** — the FILED lines with their classification,
