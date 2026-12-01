@@ -53,7 +53,7 @@ shipped with any plugin — symlink them manually if you want them:
 | `/mc:review`          | Review a finished PR against its plan and review-focus note (slug arg optional — resolved from feature bead) |
 | `/mc:fix`                | Apply fixes at the right model tier (fast typer / mid typer / inline) |
 | `/mc:review-note`        | Distill brainstorm context into a one-page review-focus note |
-| `/mc:autopilot`          | One command: brainstorm as usual, then execute → review → fix → verify → CI via fresh subagents; stops at a PR for you to merge |
+| `/mc:autopilot`          | One command: brainstorm as usual (none for `quick-fix` issues), then execute → review → fix → verify → CI via fresh subagents; stops at a PR for you to merge |
 
 ## License
 
