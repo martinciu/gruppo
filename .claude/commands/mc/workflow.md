@@ -528,7 +528,7 @@ The conductor ends its turn in the same session with
 question — no notifications. Answer there and it continues from that
 step. It stops when:
 
-- a PR is already open for the branch at entry;
+- a PR is already open, or already merged, for the branch at entry;
 - E reports a design flaw, an unrecoverable test failure, a failed
   smoke test it couldn't fix, or a failed push;
 - R reports an approved 🔴 as unfixable;

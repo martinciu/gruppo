@@ -51,10 +51,16 @@ and you stop at a PR for the owner to merge.
    **Step 1** (resolve the issue).
 4. **Before any brainstorm or execute work,** check this branch for a PR:
 
-       gh pr view --json number,url
+       gh pr view --json number,url,state
 
-   If it prints a PR, **Stop** with:
-   `PR #<n> is already open for this branch — continue with the manual /mc:* flow.`
+   `gh pr view` also returns merged and closed PRs for the branch, so act
+   on `state`:
+   - `OPEN` → **Stop** with:
+     `PR #<n> is already open for this branch — continue with the manual /mc:* flow.`
+   - `MERGED` → **Stop** with:
+     `PR #<n> for this branch is already merged — start this work on a new branch.`
+   - `CLOSED` → continue; Step 3 opens a new PR.
+
    (A non-zero exit with "no pull requests found" is the normal case.)
 5. **Plan-exists shortcut** — beads active only. Resolve the feature bead
    by branch label and read its `slug`, `plan` and `review-note` pins.
@@ -132,7 +138,8 @@ No human gates from here on.
    > **HALT — the review-note landing on disk is a midpoint.** Continue
    > with item 5 and Step 3.
 5. Record for the later steps: `slug`, `plan_path`, `note_path`,
-   `feature_id` (may be empty) and `mode` (`inline` or `sdd`).
+   `feature_id` (may be empty), `mode` (`inline` or `sdd`) and the issue
+   number (resolved in Step 0).
 
 ## Step 3 — Execute
 
@@ -176,6 +183,13 @@ Mode paragraph for an **SDD** plan:
 
 **Decisions on E's result** — read its four lines, in this order:
 
+- **No result lines at all** → E most likely stopped when a skill it
+  invoked returned (the hazard `execute.md` Step 4's HALT describes).
+  Send E this once via SendMessage, then apply these decisions to its
+  reply:
+
+      Continue /mc:execute from where you stopped (its Steps 4–5: the bead transition and the PR), then end with the four result lines.
+
 - `SMOKE: not-run` with `PR: none`, and `STOP` is `none` or only says
   the smoke test couldn't run → record the smoke gap for Step 7, send E
   this exact message via SendMessage (with the reason filled in), then
@@ -185,11 +199,17 @@ Mode paragraph for an **SDD** plan:
       Smoke test isn't possible here — that's accepted. Transition the feature bead to awaiting_review and open the PR, with this line in its body: `Smoke test not run: <reason>`. Then end with the same four result lines.
 
 - `STOP` other than `none`, or `SMOKE: failed` → **Stop**.
-- A PR number present → record it, record any `SMOKE: not-run` reason as
-  the smoke gap, and go to **Step 4**.
-- Anything else (no result lines, or `PR: none` with nothing that
-  explains it) → **Stop**: a subagent failed in a way this session
-  can't classify.
+- A PR number present → record it, and record any `SMOKE: not-run`
+  reason as the smoke gap. If `SMOKE` is `not-run` or `BEAD` is
+  `in_progress`, first send E this once via SendMessage (with the reason
+  filled in):
+
+      Two loose ends before the review: if the smoke test didn't run, make sure the PR body carries this line: `Smoke test not run: <reason>` (add it with gh pr edit if it's missing); and if the feature bead isn't at awaiting_review yet, transition it now. Then end with the same four result lines.
+
+  Then go to **Step 4**.
+- Anything else (still no result lines after the nudge, or `PR: none`
+  with nothing that explains it) → **Stop**: a subagent failed in a way
+  this session can't classify.
 
 ## Step 4 — Review and fix
 
@@ -199,10 +219,11 @@ One review round with its fixes, in **subagent R**:
 - `effort: high` — explicit, for the same reason as E.
 - description `autopilot: review`
 
-R's brief carries the working directory, the branch, `slug` and the PR
-number, plus this text with `<slug>` filled in:
+R's brief carries the working directory, the branch, `slug`, the PR
+number and the feature issue number (`Feature issue: #<N>` — the policy
+reply's `Parent:` line needs it), plus this text with `<slug>` filled in:
 
-    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Return the full report verbatim and end with its question. Apply nothing yet. You have only the plan, the review-note and the diff — that is intentional.
+    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. Return the full report verbatim and end with its question. Apply nothing yet. You have only the plan, the review-note and the diff — that is intentional.
 
 When R returns its report ending with "Which findings should I apply?",
 send R this exact policy reply via SendMessage. It is the owner's
@@ -254,7 +275,7 @@ Step 5's tests and smoke test.
 
 Resume E via SendMessage with this exact message:
 
-    Phase 5: any review fixes are committed locally in this worktree (there may be none). Re-run the full test suite; do a final smoke test of the golden path plus what the fixes changed (if a smoke test is possible here); fix trivial findings inline and commit; push the branch (a no-op push is fine). End with these three lines:
+    Phase 5: any review fixes are committed locally in this worktree (there may be none). Re-run the full test suite; do a final smoke test of the golden path plus what the fixes changed (if a smoke test isn't possible here, make sure the PR body carries `Smoke test not run: <reason>` — add it with gh pr edit if it's missing); fix trivial findings inline and commit; push the branch (a no-op push is fine). End with these three lines:
     PUSHED: <sha of the remote branch head, equal to local HEAD> | failed: <reason>
     TESTS: pass | fail: <reason>
     SMOKE: passed | not-run: <reason> | failed: <reason>
@@ -278,7 +299,7 @@ Resume E via SendMessage with this exact message:
 
 1. **"No CI configured" is decided from the repo, never from the PR:**
 
-       find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -1
+       find "$(git rev-parse --show-toplevel)/.github/workflows" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -1
 
    It prints nothing → no CI is configured. (Not a `*.yml *.yaml` glob:
    zsh aborts the whole command when one pattern has no match, so a repo
@@ -323,7 +344,7 @@ continue from the stopped step.
 
 Stop conditions:
 
-- a PR is already open at entry (Step 0);
+- a PR is already open, or already merged, for this branch at entry (Step 0);
 - E reports a design flaw, an unrecoverable test failure, or a failed
   smoke test it couldn't fix (Steps 3 and 5), or a failed push (Step 5);
 - R reports an approved 🔴 as unfixable (Step 4);
