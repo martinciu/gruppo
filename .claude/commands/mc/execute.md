@@ -33,10 +33,15 @@ If `$feature_id` is empty, stop and tell the user: no feature bead carries
 `branch:$branch` — they probably want to run `/mc:brainstorm <N>`
 first, or pass a plan path explicitly (see fallback below).
 
-Read the `plan:` comment from the feature bead:
+Read the `plan:` comment from the feature bead. bd ≥ 1.1.2 no longer
+returns `comments` from `bd show --json`, so pins are read with
+`bd comments` (`tail -1`: a re-pinned bead carries duplicates, and the
+latest pin wins):
 
-    plan_path=$(bd show "$feature_id" --json \
-      | jq -r '.[0].comments[] | .text | select(test("^plan: ")) | sub("^plan: "; "")')
+    plan_path=$(bd comments "$feature_id" --json \
+      | jq -r '(if type=="array" then . else (.comments // []) end)[]
+               | .text | select(startswith("plan: ")) | sub("^plan: "; "")' \
+      | tail -1)
 
 If `$plan_path` is empty, stop and tell the user: the feature bead has no
 `plan:` comment — ask for the plan path explicitly.
