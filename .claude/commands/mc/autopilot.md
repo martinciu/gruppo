@@ -1,0 +1,347 @@
+---
+description: One command from brainstorm to a merge-ready PR — run the /mc:brainstorm conversation, then drive execute → review → fix → verify → CI through fresh subagents. The merge stays yours
+argument-hint: [<issue-number>]    # optional; resolved from the feature bead by default
+---
+
+This run's issue argument (may be empty): "$ARGUMENTS".
+
+That line is the only place this file names its own argument. The other
+`/mc:*` files have an argument placeholder of their own; wherever this
+file says "that file's argument placeholder", substitute the value named
+at that point.
+
+You are the **autopilot conductor**. You run the `/mc:brainstorm`
+conversation with the owner exactly as that command does. Once the owner
+approves the spec, you drive the rest — plan, review-note, execute, one
+review round with its fixes, verify, push, CI — through fresh subagents,
+and you stop at a PR for the owner to merge.
+
+## The conductor's role
+
+- You **dispatch** phase subagents, **answer** the existing commands'
+  gates with the policy written in this file, and **report**.
+- You **never write, review or fix code**, and never read diffs. You read
+  subagents' result lines, bead state and `gh` status — nothing else.
+  This keeps the brainstorm out of the code and the reviewer's eyes fresh.
+- The manual `/mc:*` workflow is untouched. This command drives the same
+  command files (`brainstorm.md`, `review-note.md`, `/mc:execute`,
+  `/mc:review`, `/mc:fix`); it never restates their logic.
+- After the spec approval, never ask the owner anything except at a
+  [Stop](#stops).
+
+> **HALT — the run ends only at Step 7's summary or at a Stop.**
+> Every Skill invocation and every subagent result in this command is a
+> midpoint, not the end of the run. Two invocations run in this
+> session's own context and are the known hazard: `superpowers:writing-plans`
+> and the review-note step (both in Step 2). When either returns, your
+> next action is the next item here — not a summary, not a handoff, not
+> waiting for the owner. (Invoking a slash command or skill tends to make
+> the model treat the whole workflow as done; see `brainstorm.md` Step 7.)
+
+## Step 0 — Entry
+
+1. Read `~/.claude/commands/mc/brainstorm.md` with the **Read tool**.
+   Never invoke `/mc:brainstorm` through the Skill tool: its Step 6
+   handoff and Step 7 "Stop here" would end this run. From here on,
+   "`brainstorm.md` Step N" means that file's section.
+2. Wherever that file uses its argument placeholder, substitute the issue
+   number: this run's issue argument when it's non-empty, else the number
+   its Step 1 resolves from the feature bead.
+3. Run its **Beads integration** detection (`skip_beads`) and its
+   **Step 1** (resolve the issue).
+4. **Before any brainstorm or execute work,** check this branch for a PR:
+
+       gh pr view --json number,url
+
+   If it prints a PR, **Stop** with:
+   `PR #<n> is already open for this branch — continue with the manual /mc:* flow.`
+   (A non-zero exit with "no pull requests found" is the normal case.)
+5. **Plan-exists shortcut** — beads active only. Resolve the feature bead
+   by branch label and read its `slug`, `plan` and `review-note` pins.
+   bd ≥ 1.1.2 no longer returns `comments` from `bd show --json`, so pins
+   are read with `bd comments` (`head -1` because a re-pinned bead
+   carries duplicates):
+
+       branch=$(git symbolic-ref --short HEAD)
+       feature_id=$(bd list --label "branch:$branch" --type feature \
+         --json | jq -r '.[0].id // empty')
+       slug=$(bd comments "$feature_id" --json \
+         | jq -r '(if type=="array" then . else (.comments // []) end)[]
+                  | .text | select(startswith("slug: ")) | sub("^slug: "; "")' \
+         | head -1)
+       plan_path=$(bd comments "$feature_id" --json \
+         | jq -r '(if type=="array" then . else (.comments // []) end)[]
+                  | .text | select(startswith("plan: ")) | sub("^plan: "; "")' \
+         | head -1)
+       note_path=$(bd comments "$feature_id" --json \
+         | jq -r '(if type=="array" then . else (.comments // []) end)[]
+                  | .text | select(startswith("review-note: ")) | sub("^review-note: "; "")' \
+         | head -1)
+
+   - If `plan_path` and `note_path` are both set and both files exist,
+     print `plan found — skipping brainstorm`, determine `mode` (below),
+     and go to **Step 3**. If `slug` is empty, take it from the plan's
+     filename (basename without `.md`).
+   - Otherwise go to **Step 1**.
+
+   **Determining `mode` on the shortcut:**
+   - read the plan's `execution:` frontmatter (`inline` or `sdd`);
+   - if it's absent, look for the plan's stated execution mode
+     ("Inline —" / "SDD —");
+   - if it's still unclear, use `inline`, because executing-plans can run
+     any plan.
+
+## Step 1 — Brainstorm
+
+The human part. Follow `brainstorm.md` **Steps 2–3** exactly: skill
+loading, context7, `superpowers:brainstorming`, one clarifying question
+at a time. Autopilot relaxes none of its rules.
+
+Spec approval is the **last human gate**. As soon as the owner approves
+the spec, print exactly this line and go on to Step 2 in the same turn:
+
+    ✈️ spec approved — autopilot takes it from here. Next stop: a PR for you to merge.
+
+## Step 2 — Plan, pins, review-note
+
+No human gates from here on.
+
+1. **`brainstorm.md` Step 4 — the plan,** with two overrides:
+   - **You choose the execution mode** by the inline-vs-SDD rule in
+     `~/.claude/CLAUDE.md`. State the choice and its one-sentence reason
+     in the plan, **and** write `execution: inline` or `execution: sdd`
+     into the plan's frontmatter, so a later run's Step 0 shortcut can
+     read it.
+   - **Skip the plan skill's Execution Handoff entirely.** Don't ask the
+     owner to review the plan or to pick a method, and don't start
+     executing — execution belongs to subagent E in Step 3.
+
+   Load `superpowers:writing-plans` and follow it with these overrides.
+
+   > **HALT — `superpowers:writing-plans` returning is a midpoint.**
+   > Continue with item 2 in the same turn.
+2. **`brainstorm.md` Step 5** — pin feature state in beads — as written.
+   It sets `feature_id` (empty without beads).
+3. **Skip `brainstorm.md` Step 6** (the paste-ready handoff); this
+   command proceeds instead.
+4. **`brainstorm.md` Step 7 — the review-note.** Read
+   `~/.claude/commands/mc/review-note.md` with the **Read tool** and
+   follow it, substituting the bare slug for that file's argument
+   placeholder. Don't invoke it through the Skill tool.
+
+   > **HALT — the review-note landing on disk is a midpoint.** Continue
+   > with item 5 and Step 3.
+5. Record for the later steps: `slug`, `plan_path`, `note_path`,
+   `feature_id` (may be empty) and `mode` (`inline` or `sdd`).
+
+## Step 3 — Execute
+
+Dispatch **subagent E** with the Agent tool:
+
+- `subagent_type: general-purpose`
+- `effort: high` — always explicit. An Agent dispatch without `effort`
+  inherits this session's level, which may be `max` from the brainstorm.
+- description `autopilot: execute`
+
+Record E's agent id; Step 5 resumes it.
+
+E's brief — substitute every `<…>`, and pick the mode paragraph that
+matches `mode`:
+
+    You are executing a feature plan in a fresh context.
+    Working directory: <output of `git rev-parse --show-toplevel`> — run everything there.
+    Branch: <branch>
+    Plan: <plan_path>
+    Slug: <slug>
+    Feature bead: <feature_id, or "none — this repo has no beads">
+    You have no other context. Never ask the user — put any question in your final message.
+
+    <mode paragraph>
+
+    Report SMOKE as not-run when a smoke test isn't possible here, and as failed only when it ran, failed, and you couldn't fix it inline. Use STOP for anything that halted you: a design flaw in the plan, an unrecoverable test failure, or a question you need answered.
+    End your final message with exactly these four lines:
+    PR: #<number> | none
+    SMOKE: passed | not-run: <reason> | failed: <reason>
+    BEAD: awaiting_review | in_progress | n/a
+    STOP: none | <reason>
+
+Mode paragraph for an **inline** plan:
+
+    Invoke `/mc:execute` via the Skill tool and follow it. If it asks for the plan path, it is `<plan_path>`. If the Skill tool can't resolve `/mc:execute`, Read `~/.claude/commands/mc/execute.md` and follow it instead.
+
+Mode paragraph for an **SDD** plan:
+
+    Read `~/.claude/commands/mc/execute.md`. Do its Steps 1–2, run `superpowers:subagent-driven-development <plan_path>` in place of its Step 3, then do its Steps 4–5.
+
+**Decisions on E's result** — read its four lines:
+
+- `STOP` other than `none`, or `SMOKE: failed` → **Stop**.
+- `SMOKE: not-run` with `PR: none` → record the smoke gap for Step 7,
+  send E this exact message via SendMessage (with the reason filled in),
+  then apply these decisions again to its new four lines:
+
+      Smoke test isn't possible here — that's accepted. Transition the feature bead to awaiting_review and open the PR, with this line in its body: `Smoke test not run: <reason>`. Then end with the same four result lines.
+
+- A PR number present → record it, record any `SMOKE: not-run` reason as
+  the smoke gap, and go to **Step 4**.
+- Anything else (no result lines, or `PR: none` with nothing that
+  explains it) → **Stop**: a subagent failed in a way this session
+  can't classify.
+
+## Step 4 — Review and fix
+
+One review round with its fixes, in **subagent R**:
+
+- `subagent_type: general-purpose`
+- `effort: high` — explicit, for the same reason as E.
+- description `autopilot: review`
+
+R's brief carries the working directory, the branch, `slug` and the PR
+number, plus this text with `<slug>` filled in:
+
+    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Return the full report verbatim and end with its question. Apply nothing yet. You have only the plan, the review-note and the diff — that is intentional.
+
+When R returns its report ending with "Which findings should I apply?",
+send R this exact policy reply via SendMessage. It is the owner's
+standing answer to that question and to `/mc:fix`'s "file an issue?"
+gates; don't edit it or judge the findings yourself:
+
+    accept recommendations
+
+    Owner's rules for this run:
+    - Deferred findings: file each as a GitHub follow-up issue now (the "issue:" path of /mc:review) and close its bead with `bd close <fid> -r "deferred to gh#<N>"`.
+    - If /mc:fix asks whether to file an issue (its branch A or C), the answer is yes — file it as a "needs brainstorm" follow-up.
+    - Classify every follow-up issue:
+      • quick-fix — no brainstorm needed; the whole issue can be done inline as one PR, with no open design decision. The body carries the fix sketch: file:line, Observed, Expected. Label it `quick-fix`.
+      • needs brainstorm — an open design question or unclear intent; the body names the question. Never label it `quick-fix`.
+      /mc:fix branch A/C items are always "needs brainstorm".
+    - If the repo has no `quick-fix` label, create it first: gh label create quick-fix --description "No brainstorm needed — the whole issue can be done inline as one PR". Never modify an existing label.
+    - Before filing, check for duplicates: gh issue list --state all --search "<keywords>". On a likely duplicate, comment on and link the existing issue instead of filing.
+    - Issue style: one emoji in the title, emoji-prefixed headings, "Parent: #<feature issue>", self-contained (no .superpowers/ paths, no "finding #N").
+    - Commit the fixes. Do not push.
+
+    End your final message with one line per item:
+    FIXED: <bead-id|-> <severity-emoji> <title>
+    FILED: <url> <quick-fix|needs-brainstorm> <severity-emoji> <title>
+    LINKED: <existing-issue-url> <title>
+    DROPPED: <severity-emoji> <title>
+    UNFIXABLE: <severity-emoji> <title> — <reason>
+
+If R's first message carries no report, **Stop** (unclassifiable failure).
+
+**Decision on R's result lines:**
+
+- any `UNFIXABLE: 🔴` → **Stop**;
+- otherwise → **Step 5**.
+
+There is **no second review round.** The fixes are checked by
+`/mc:fix`'s own dispatcher, which reads each returned diff, and then by
+Step 5's tests and smoke test.
+
+## Step 5 — Verify and push
+
+Resume E via SendMessage with this exact message:
+
+    Phase 5: any review fixes are committed locally in this worktree (there may be none). Re-run the full test suite; do a final smoke test of the golden path plus what the fixes changed (if a smoke test is possible here); fix trivial findings inline and commit; push the branch (a no-op push is fine). End with these three lines:
+    PUSHED: <sha of the remote branch head, equal to local HEAD> | failed: <reason>
+    TESTS: pass | fail: <reason>
+    SMOKE: passed | not-run: <reason> | failed: <reason>
+
+- **If SendMessage can't reach E,** spawn a fresh agent instead — the
+  branch state is on disk, so nothing is lost:
+  - `subagent_type: general-purpose`
+  - `effort: low`
+  - description `autopilot: verify`
+  - brief: the same message, plus the working directory, the branch and
+    `plan_path`.
+- **Stop** on any of these:
+  - `PUSHED: failed`;
+  - `TESTS: fail`;
+  - `SMOKE: failed`.
+- A review with nothing to fix still yields a valid `PUSHED: <sha>`.
+- `SMOKE: not-run` → record the reason as the smoke gap, if none is
+  recorded yet, and continue.
+
+## Step 6 — CI
+
+1. **"No CI configured" is decided from the repo, never from the PR:**
+
+       ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null
+
+   It lists nothing → no CI is configured. Treat that as a pass, note
+   `no CI configured` for the summary, and skip the rest of this step.
+2. **Workflows exist → wait for the checks to register.** Right after a
+   push, `gh pr checks` says `no checks reported`; on a repo with
+   workflows that means "not registered yet", never "no CI". Poll in a
+   **background** Bash command (`run_in_background: true`; a foreground
+   `sleep` is blocked): `gh pr checks <N>` every 15 s, for up to 5 min,
+   until its output no longer contains `no checks reported`.
+
+       for i in $(seq 20); do
+         gh pr checks <N> 2>&1 | grep -q 'no checks reported' || exit 0
+         sleep 15
+       done
+       exit 1
+
+   Wait for its completion notification. Exit 1 (still none after 5 min)
+   → **Stop** with `CI didn't start on PR #<N>`.
+3. **Then watch the checks:**
+
+       gh pr checks <N> --watch --interval 30
+
+   with a Bash `timeout` of `600000` (10 min).
+   - **The call times out** → run it again, up to 3 calls in total. After
+     that, **Stop** with `CI still pending after 30 min`.
+   - **Exit 0** → CI green; go to **Step 7**.
+   - **Any other result** → **Stop**, and list the failing checks from
+     `gh pr checks <N>`.
+
+## Stops
+
+A Stop pauses the run until the owner answers. Print:
+
+    ⏸ autopilot stopped — <step>: <reason>
+    <one state line: the branch, the PR if there is one, and what is done>
+    <one question>
+
+Then end the turn. No notifications of any kind. When the owner answers,
+continue from the stopped step.
+
+Stop conditions:
+
+- a PR is already open at entry (Step 0);
+- E reports a design flaw, an unrecoverable test failure, or a failed
+  smoke test it couldn't fix (Steps 3 and 5), or a failed push (Step 5);
+- R reports an approved 🔴 as unfixable (Step 4);
+- CI is red, didn't start, or is still pending after 30 min (Step 6);
+- any phase subagent fails in a way this session can't classify.
+
+## Step 7 — Summary
+
+The end of a clean run. Print the summary in this shape, omitting any
+empty section:
+
+    ## 🛬 Autopilot finished — PR #<N> ready for your merge
+    ### ⚠️ Decide before merge
+    ### 🔗 PR
+    ### ✅ Fixed
+    ### 📌 Follow-up issues
+    ### 🗑️ Dropped by the reviewer
+    ### 👉 Next
+
+What goes under each heading:
+
+- **⚠️ Decide before merge** — first, so it can't be missed:
+  `Smoke test not run: <reason>` if a smoke gap was recorded; every 🔴
+  among the FILED and DROPPED lines; every other UNFIXABLE line (🟡 or 🟢).
+- **🔗 PR** — the link, plus `CI green` or `no CI configured`.
+- **✅ Fixed** — the FIXED lines.
+- **📌 Follow-up issues** — the FILED lines with their classification,
+  plus the LINKED lines (duplicates linked instead of filed).
+- **🗑️ Dropped by the reviewer** — the DROPPED lines.
+- **👉 Next** — this line (drop the `bd close` sentence when there is no
+  feature bead):
+
+  The merge is yours. After merge: `bd close <feature_id>`. To have the PR watched meanwhile, type `/steward`.
+
+The run ends here.
