@@ -59,8 +59,8 @@ and you stop at a PR for the owner to merge.
 5. **Plan-exists shortcut** — beads active only. Resolve the feature bead
    by branch label and read its `slug`, `plan` and `review-note` pins.
    bd ≥ 1.1.2 no longer returns `comments` from `bd show --json`, so pins
-   are read with `bd comments` (`head -1` because a re-pinned bead
-   carries duplicates):
+   are read with `bd comments` (`tail -1`: a re-pinned bead carries
+   duplicates, and the latest pin wins):
 
        branch=$(git symbolic-ref --short HEAD)
        feature_id=$(bd list --label "branch:$branch" --type feature \
@@ -68,15 +68,15 @@ and you stop at a PR for the owner to merge.
        slug=$(bd comments "$feature_id" --json \
          | jq -r '(if type=="array" then . else (.comments // []) end)[]
                   | .text | select(startswith("slug: ")) | sub("^slug: "; "")' \
-         | head -1)
+         | tail -1)
        plan_path=$(bd comments "$feature_id" --json \
          | jq -r '(if type=="array" then . else (.comments // []) end)[]
                   | .text | select(startswith("plan: ")) | sub("^plan: "; "")' \
-         | head -1)
+         | tail -1)
        note_path=$(bd comments "$feature_id" --json \
          | jq -r '(if type=="array" then . else (.comments // []) end)[]
                   | .text | select(startswith("review-note: ")) | sub("^review-note: "; "")' \
-         | head -1)
+         | tail -1)
 
    - If `plan_path` and `note_path` are both set and both files exist,
      print `plan found — skipping brainstorm`, determine `mode` (below),

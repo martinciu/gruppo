@@ -29,20 +29,21 @@ comments — pinned by `/mc:brainstorm` at creation time.
 
 If `$feature_id` resolved, read the pinned paths. bd ≥ 1.1.2 no longer
 returns `comments` from `bd show --json`, so pins are read with
-`bd comments` (`head -1` because a re-pinned bead carries duplicates):
+`bd comments` (`tail -1`: a re-pinned bead carries duplicates, and the
+latest pin wins):
 
     slug=$(bd comments "$feature_id" --json \
       | jq -r '(if type=="array" then . else (.comments // []) end)[]
                | .text | select(startswith("slug: ")) | sub("^slug: "; "")' \
-      | head -1)
+      | tail -1)
     plan_path=$(bd comments "$feature_id" --json \
       | jq -r '(if type=="array" then . else (.comments // []) end)[]
                | .text | select(startswith("plan: ")) | sub("^plan: "; "")' \
-      | head -1)
+      | tail -1)
     note_path=$(bd comments "$feature_id" --json \
       | jq -r '(if type=="array" then . else (.comments // []) end)[]
                | .text | select(startswith("review-note: ")) | sub("^review-note: "; "")' \
-      | head -1)
+      | tail -1)
 
 `$ARGUMENTS`, if non-empty, **overrides** the slug from the bead (use
 when reviewing a different feature than the current branch suggests).
