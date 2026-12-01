@@ -41,7 +41,7 @@ labels.
 | 4. Apply fixes (review + manual testing) | C | default → mid typer / fast typer | dispatcher `xhigh`, typers vary | `/mc:fix <description>` (per approved/observed fix) |
 | 5. Verify + merge         | B (resumed) | default            | `xhigh`                              | run tests, push, merge                       |
 
-> Prefer one command? `/mc:autopilot` runs Phase 1 with you, then Phases 2–5 on its own through fresh subagents, and stops at a PR for you to merge — see [§ Autopilot](#autopilot--one-command-optional).
+> Prefer one command? `/mc:autopilot` runs Phase 1 with you (or on its own, for an issue labelled `quick-fix`), then Phases 2–5 on its own through fresh subagents, and stops at a PR for you to merge — see [§ Autopilot](#autopilot--one-command-optional).
 
 Two streams feed Phase 4: formal **PR review findings** (Phase 3 output)
 and **manual testing findings** (you driving the feature in a browser /
@@ -477,6 +477,14 @@ of `/mc:brainstorm`. Tracked in martinciu/dotfiles#425.
 skips the brainstorm and starts at execute — "brainstormed by hand
 yesterday, run the rest now".
 
+**Quick-fix entry.** When the issue carries the `quick-fix` label,
+there is no brainstorm conversation. The conductor checks the issue's
+fix sketch against the code, writes a short spec from it and runs the
+rest, so your first touch is the PR. Only the label opens this lane:
+the conductor never decides on its own that an issue needs no
+brainstorm. If the sketch is missing, doesn't match the code, or leaves
+more than one reasonable fix, it stops with one question.
+
 ### Fix policy
 
 R's report gets the answer you'd usually give: **accept
@@ -531,6 +539,8 @@ question — no notifications. Answer there and it continues from that
 step. It stops when:
 
 - a PR is already open, or already merged, for the branch at entry;
+- a `quick-fix` issue's sketch is missing, doesn't match the code, or
+  leaves more than one reasonable fix;
 - E reports a design flaw, an unrecoverable test failure, a failed
   smoke test it couldn't fix, or a failed push;
 - R reports an approved 🔴 as unfixable;

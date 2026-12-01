@@ -11,10 +11,12 @@ file says "that file's argument placeholder", substitute the value named
 at that point.
 
 You are the **autopilot conductor**. You run the `/mc:brainstorm`
-conversation with the owner exactly as that command does. Once the owner
-approves the spec, you drive the rest — plan, review-note, execute, one
-review round with its fixes, verify, push, CI — through fresh subagents,
-and you stop at a PR for the owner to merge.
+conversation with the owner exactly as that command does. On an issue
+labelled `quick-fix` there is no conversation: you write the spec from
+the issue yourself. Once the spec is settled, you drive the rest — plan,
+review-note, execute, one review round with its fixes, verify, push,
+CI — through fresh subagents, and you stop at a PR for the owner to
+merge.
 
 ## The conductor's role
 
@@ -26,8 +28,8 @@ and you stop at a PR for the owner to merge.
 - The manual `/mc:*` workflow is untouched. This command drives the same
   command files (`brainstorm.md`, `review-note.md`, `/mc:execute`,
   `/mc:review`, `/mc:fix`); it never restates their logic.
-- After the spec approval, never ask the owner anything except at a
-  [Stop](#stops).
+- After the spec approval — or from the start, on a `quick-fix`
+  issue — never ask the owner anything except at a [Stop](#stops).
 
 > **HALT — the run ends only at Step 7's summary or at a Stop.**
 > Every Skill invocation and every subagent result in this command is a
@@ -99,6 +101,19 @@ and you stop at a PR for the owner to merge.
 
 ## Step 1 — Brainstorm
 
+**Pick the lane** from the issue's labels. `brainstorm.md` Step 1's
+`gh issue view` already returns them; on its feature-bead path, run
+`gh issue view <N> --json labels`.
+
+- The issue carries the **`quick-fix`** label → the
+  [quick-fix lane](#quick-fix-lane).
+- Otherwise → the [interactive lane](#interactive-lane).
+
+Only the label decides. Never conclude on your own that an unlabelled
+issue needs no brainstorm.
+
+### Interactive lane
+
 The human part. Follow `brainstorm.md` **Steps 2–3** exactly: skill
 loading, context7, `superpowers:brainstorming`, one clarifying question
 at a time. Autopilot relaxes none of its rules.
@@ -107,6 +122,36 @@ Spec approval is the **last human gate**. As soon as the owner approves
 the spec, print exactly this line and go on to Step 2 in the same turn:
 
     ✈️ spec approved — autopilot takes it from here. Next stop: a PR for you to merge.
+
+### Quick-fix lane
+
+By the label's definition the issue needs no brainstorm: it has no open
+design decision, and its body carries the fix sketch (`file:line`,
+Observed, Expected). There is no conversation and no approval gate. The
+owner's first touch is the PR.
+
+1. Follow `brainstorm.md` **Step 2** (classify surfaces, load skills,
+   context7). Don't load `superpowers:brainstorming`.
+2. **Check the sketch against the code.** Read every `file:line` the
+   issue cites and confirm the Observed behaviour is there. **Stop** with
+   one question when:
+   - the issue has no usable sketch (no target location, or no Expected
+     behaviour);
+   - the code doesn't match the Observed (already fixed, moved, or
+     different);
+   - more than one reasonable change reaches the Expected behaviour.
+
+   Continue here with the owner's answer. If the answer is that the issue
+   needs a brainstorm after all, go to the interactive lane.
+3. **Write the spec** to `.superpowers/specs/<slug>.md`, with the slug
+   in the same `YYYY-MM-DD-<topic>` form a brainstorm uses, the issue
+   referenced in its frontmatter as `brainstorm.md` Step 3 requires, and
+   `lane: quick-fix` beside it. Keep it short: the problem (Observed),
+   the target behaviour (Expected), the files in scope, what stays out of
+   scope, and how the fix will be verified.
+4. Print exactly this line and go on to Step 2 in the same turn:
+
+       ✈️ quick-fix — autopilot takes it from here. Next stop: a PR for you to merge.
 
 ## Step 2 — Plan, pins, review-note
 
@@ -348,6 +393,8 @@ continue from the stopped step.
 Stop conditions:
 
 - a PR is already open, or already merged, for this branch at entry (Step 0);
+- a `quick-fix` issue has no usable sketch, doesn't match the code, or
+  leaves more than one reasonable fix (Step 1);
 - E reports a design flaw, an unrecoverable test failure, or a failed
   smoke test it couldn't fix (Steps 3 and 5), or a failed push (Step 5);
 - R reports an approved 🔴 as unfixable (Step 4);
@@ -372,7 +419,9 @@ What goes under each heading:
 - **⚠️ Decide before merge** — first, so it can't be missed:
   `Smoke test not run: <reason>` if a smoke gap was recorded; every 🔴
   among the FILED, LINKED and DROPPED lines; every UNFIXABLE line.
-- **🔗 PR** — the link, plus `CI green` or `no CI configured`.
+- **🔗 PR** — the link, plus `CI green` or `no CI configured`. On the
+  quick-fix lane, add `quick-fix lane — spec written from the issue, no
+  brainstorm`.
 - **✅ Fixed** — the FIXED lines.
 - **📌 Follow-up issues** — the FILED lines with their classification,
   plus the LINKED lines (duplicates linked instead of filed).
