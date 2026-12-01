@@ -573,7 +573,7 @@ behaves exactly as documented above.
 
     cd /path/to/main-worktree
     bd init --stealth --non-interactive --prefix <repo-name>-
-    bd config set status.custom "awaiting_review"
+    bd config set status.custom "awaiting_review,approved"
 
 The feature bead's id is `<prefix>-<N>` (configured `issue_prefix` + GitHub
 issue number). Both entry paths choose the id at creation time via
@@ -598,9 +598,18 @@ with a letter, ending with `-`). Examples: `ccpulse-`, `dot-`,
 never committed). Does NOT modify `.claude/settings.json`. Collaborators
 on a public repo see nothing.
 
-`status.custom = awaiting_review` is the bead state `/mc:execute`
-transitions to on plan completion — without it `bd update --status`
-errors at that step.
+`status.custom` registers the two non-built-in states the `/mc:*`
+commands use. Without them bd rejects the status with an error:
+
+- `awaiting_review` — `/mc:execute` moves the feature bead here on plan
+  completion, and `/mc:fix` moves a finding bead here after the fix.
+- `approved` — `/mc:review` marks the finding beads the user picked,
+  and `/mc:fix` list mode filters and sorts by it. Without it the
+  review step can't record approvals, and `/mc:fix` with no arguments
+  fails with `invalid status "approved" in multi-status filter`.
+
+`bd config set` replaces the whole list, so always pass both values.
+Check an existing repo with `bd config get status.custom`.
 
 **`/mc:*` commands never run `bd init` themselves** — historically
 they did, and the worktree-basename trap above bit hard enough to
