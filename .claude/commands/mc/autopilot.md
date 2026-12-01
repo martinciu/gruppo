@@ -146,8 +146,10 @@ No human gates from here on.
 Dispatch **subagent E** with the Agent tool:
 
 - `subagent_type: general-purpose`
-- `effort: high` — always explicit. An Agent dispatch without `effort`
-  inherits this session's level, which may be `max` from the brainstorm.
+- `effort: xhigh` — always explicit. An Agent dispatch without `effort`
+  inherits this session's level, so a session raised with `/effort`
+  (to `max`, say) would leak into E. The subagents E spawns (SDD
+  implementers and reviewers) inherit E's level.
 - description `autopilot: execute`
 
 Record E's agent id; Step 5 resumes it.
@@ -216,7 +218,8 @@ Mode paragraph for an **SDD** plan:
 One review round with its fixes, in **subagent R**:
 
 - `subagent_type: general-purpose`
-- `effort: high` — explicit, for the same reason as E.
+- `effort: xhigh` — explicit, for the same reason as E. The `/mc:fix`
+  typers R spawns inherit R's level.
 - description `autopilot: review`
 
 R's brief carries the working directory, the branch, `slug`, the PR
@@ -283,7 +286,7 @@ Resume E via SendMessage with this exact message:
 - **If SendMessage can't reach E,** spawn a fresh agent instead — the
   branch state is on disk, so nothing is lost:
   - `subagent_type: general-purpose`
-  - `effort: low`
+  - `effort: xhigh` — the same level as E, which it stands in for
   - description `autopilot: verify`
   - brief: the same message, plus the working directory, the branch and
     `plan_path`.

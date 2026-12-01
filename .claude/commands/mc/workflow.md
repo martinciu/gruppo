@@ -35,11 +35,11 @@ labels.
 
 | Phase           | Session | Model  | Effort         | Driver                                       |
 |-----------------|---------|--------|----------------|----------------------------------------------|
-| 1. Brainstorm + plan      | A         | default              | `max` (+ `ultrathink` on key turns)  | `/mc:brainstorm <N>`                   |
-| 2. Execute + smoke test   | B (fresh) | default              | default ↓ `low`                      | `/mc:execute` (or `/superpowers:subagent-driven-development` for SDD plans) |
-| 3. PR review              | C (fresh) | default              | default (+ `ultrathink` for big diffs) | `/mc:review` (slug optional — resolved from feature bead) |
-| 4. Apply fixes (review + manual testing) | C | default → mid typer / fast typer | dispatcher default, typers vary | `/mc:fix <description>` (per approved/observed fix) |
-| 5. Verify + merge         | B (resumed) | default            | `low`                                | run tests, push, merge                       |
+| 1. Brainstorm + plan      | A         | default              | `xhigh` (+ `ultrathink` on key turns) | `/mc:brainstorm <N>`                   |
+| 2. Execute + smoke test   | B (fresh) | default              | `xhigh`                              | `/mc:execute` (or `/superpowers:subagent-driven-development` for SDD plans) |
+| 3. PR review              | C (fresh) | default              | `xhigh` (+ `ultrathink` for big diffs) | `/mc:review` (slug optional — resolved from feature bead) |
+| 4. Apply fixes (review + manual testing) | C | default → mid typer / fast typer | dispatcher `xhigh`, typers vary | `/mc:fix <description>` (per approved/observed fix) |
+| 5. Verify + merge         | B (resumed) | default            | `xhigh`                              | run tests, push, merge                       |
 
 > Prefer one command? `/mc:autopilot` runs Phase 1 with you, then Phases 2–5 on its own through fresh subagents, and stops at a PR for you to merge — see [§ Autopilot](#autopilot--one-command-optional).
 
@@ -50,28 +50,33 @@ applies regardless of origin.
 
 ### Effort vocabulary
 
-`/effort` is the session-level dial. Supported levels vary by model —
-run `/effort` in the session to see what the current model offers.
-This doc names effort relatively: **max** (the highest supported
-level), **default** (what the session starts at — calibrated for
-coding work), **`low`** (the cheapest supported level).
+`/effort` is the session-level dial (`low`, `medium`, `high`, `xhigh`,
+`max`; supported levels vary by model — run `/effort` to see them).
 
-- `max` typically applies to the current session only (unless set via
-  `CLAUDE_CODE_EFFORT_LEVEL`); other levels persist across sessions.
-- Setting an unsupported level falls back to the highest supported
-  one. Fast-tier subagents may have no effort dial at all.
+**One level for every default-tier phase: `xhigh`.** Sessions already
+start there (it is Claude Code's default for coding, and the level to
+pin per model in `settings.json` → `modelSettings`), so no phase needs
+a manual `/effort` switch.
+
+- **Not `max`.** Gains above `xhigh` are uneven and cost several times
+  the tokens. On Claude Fable 5.2's FrontierCode results, `max` scored
+  45.7% at $44.70 per task against 49.1% at $14.19 for `xhigh`, and the
+  Claude Opus 5.5 guidance keeps `xhigh` and `max` for work with a
+  measured gain. `max` can't be saved in settings either —
+  `modelSettings` stops at `xhigh`.
+- **Not `high` or lower.** On the same results `xhigh` scored 3.8
+  points above `high` at about twice the cost — worth it for coding and
+  review work, where a miss costs a fix round.
 - For a per-turn reasoning boost that does not change the session
   effort, drop the `ultrathink` keyword into the prompt — see
   [§ The `ultrathink` keyword](#the-ultrathink-keyword) below.
-- Subagent / skill frontmatter can set `effort:` to override the
-  session level when that subagent or skill is active — useful for SDD
-  per-task tiering.
-- Calibration: outside Phase 1, default is the right session setting.
-  Raising effort on routine turns mostly buys latency and
-  over-deliberation, not better output, so reach for `ultrathink` per
-  turn before reaching for the dial. Reserve a session-level `max` for
-  the brainstorm — where it has outsized leverage on the eventual
-  diff — or a genuinely hard, latency-insensitive deliberation.
+- **Subagents.** A dispatch without `effort` inherits the level of the
+  agent that spawned it — a nested subagent gets its parent subagent's
+  level, not the main session's. One spawned by the main session on a
+  different model (a typer tier) gets that model's default instead.
+  `CLAUDE_CODE_EFFORT_LEVEL`, when set, beats every other setting.
+- A skill's `effort:` frontmatter lasts only for the rest of the
+  current turn, so it can't hold a level for a whole phase.
 
 Why three sessions: fresh sessions keep divergent (brainstorm) and
 convergent (review) phases from contaminating each other — different
@@ -147,7 +152,7 @@ behaviour.
 
 ## Phase 1 — Brainstorm + plan
 
-**Session A · default model · `/effort max` · `ultrathink`
+**Session A · default model · `xhigh` · `ultrathink`
 on key brainstorm turns**
 
 Open a fresh session in the repo. Run:
@@ -185,12 +190,10 @@ The command drives seven steps without stopping in the middle:
    create, handoff — runs *before* it). Saves to
    `.superpowers/review-notes/<slug>.md`.
 
-**Effort:** raise the session to `/effort max` for the brainstorm — this
-is the phase where compute-spent-thinking has the most leverage on the
-eventual diff. Drop the `ultrathink` keyword into the prompt on specific
+**Effort:** `xhigh`, the level the session starts at — nothing to
+switch. Drop the `ultrathink` keyword into the prompt on specific
 high-stakes turns (clarifying-question synthesis, design-shape
-selection) for a per-turn boost on top of the session level. Drop the
-session back to default before Phase 2.
+selection) for a per-turn boost on top of the session level.
 
 **Output of phase:** spec, plan, review-note on disk, all under
 `.superpowers/` (gitignored, never committed).
@@ -199,8 +202,7 @@ session back to default before Phase 2.
 
 ## Phase 2 — Execute + smoke test
 
-**Session B · default model · default effort → drop to `low` /
-`medium` for mechanical runs**
+**Session B · default model · `xhigh`**
 
 Start a *new* session (`claude` in a fresh terminal).
 For inline execution (the common case), paste:
@@ -248,7 +250,7 @@ effort to the task, not the controller's:
 |----------------------------------------------|----------------|-----------------------|
 | Mechanical, single file, exact lines         | fast typer     | n/a (no effort dial)  |
 | Multi-file integration, branching logic      | mid typer      | `medium` or `high`    |
-| Architectural / cross-cutting judgment       | Inline (default-model controller) | session default |
+| Architectural / cross-cutting judgment       | Inline (default-model controller) | `xhigh` (session level) |
 
 Set `model:` and `effort:` in the subagent prompt frontmatter (or as
 arguments to the dispatch tool) so the override applies only while
@@ -292,7 +294,7 @@ say so explicitly in the PR body; don't claim it works.
 
 ## Phase 3 — PR review
 
-**Session C · default model · default effort · `ultrathink` for
+**Session C · default model · `xhigh` · `ultrathink` for
 large or high-stakes diffs**
 
 Start a *new* session — fresh eyes, no Phase 1 brainstorm in
@@ -319,13 +321,10 @@ It produces a structured report:
 
 Then it **stops** and asks which findings to apply. Nothing auto-fixes.
 
-**Effort:** the session default is calibrated for coding work and is
-usually enough — a whole-session `max` tends to buy latency and
-over-deliberation, not catch-rate. For a diff that spans many files or
-carries a long `Replaced by:` list to verify (each clause is a per-line
-verification check), drop `ultrathink` into the prompt that invokes
-`/mc:review`; reserve a session-level bump for genuinely hard,
-latency-insensitive reviews.
+**Effort:** `xhigh`, the level the session starts at. For a diff that
+spans many files or carries a long `Replaced by:` list to verify (each
+clause is a per-line verification check), drop `ultrathink` into the
+prompt that invokes `/mc:review`.
 
 **Security-surface diffs:** some models ship cybersecurity safety
 classifiers that can refuse benign security-focused review analysis. If
@@ -401,9 +400,8 @@ out-of-scope concern, `/mc:fix` proposes filing a new issue and
   carries the exact bytes.
 - Mid-typer subagent: `medium` (pattern-matching against existing
   style needs some reasoning but not the full session default).
-- Inline (default model): keep the session at its default effort. Drop
-  the `ultrathink`
-  keyword into the inline-fix prompt for a per-turn boost when a single
+- Inline (default model): keep the session at `xhigh`. Drop the
+  `ultrathink` keyword into the inline-fix prompt for a per-turn boost when a single
   decision dominates the fix (e.g. picking a data-shape change) or the
   fix has architectural ramifications.
 
@@ -420,7 +418,7 @@ finding list. Stop when a smoke pass yields zero new 🔴/🟡 findings.
 
 ## Phase 5 — Verify and merge
 
-**Session B (resumed) · default model · `/effort low`**
+**Session B (resumed) · default model · `xhigh`**
 
 Switch back to the execution session (the one that owns the branch):
 
@@ -437,8 +435,9 @@ Switch back to the execution session (the one that owns the branch):
 6. Once merged, `superpowers:finishing-a-development-branch` handles
    cleanup decisions (delete branch, prune worktree, etc.).
 
-**Effort:** `low`. Test runs and `git push` need no reasoning budget;
-`low` is the cheapest effort setting.
+**Effort:** `xhigh`, unchanged from Phase 2. The final smoke test and
+any inline fix need the same judgment as execution, and the resumed
+session keeps its level.
 
 ---
 
@@ -517,9 +516,12 @@ Smoke test **not possible → continue, flagged in the PR body and at the top of
 
 ### Effort
 
-You may raise the session to `max` for the brainstorm; phase subagents
-never inherit it. Every dispatch sets `effort` explicitly: E (execute)
-and R (review) run at `high`, the verify fallback at `low`.
+Everything runs at `xhigh`, the level your sessions start at, so you
+switch nothing by hand. Every dispatch still sets `effort: xhigh`
+explicitly — E (execute), R (review) and the verify fallback — so a
+session raised with `/effort` doesn't leak into them. The subagents
+they spawn (`/mc:fix` typers, SDD implementers) inherit their parent's
+level.
 
 ### Stops
 
@@ -597,24 +599,25 @@ Forces honesty about the call.
 
 | Activity                      | Tier       | `/effort`        | One-off keyword         |
 |-------------------------------|------------|------------------|-------------------------|
-| Brainstorm / spec             | default    | `max`            | `ultrathink` on key turns |
-| Plan writing                  | default    | default          | —                       |
-| Review-note distillation      | default    | default          | —                       |
-| Inline execution (mechanical) | default    | `low`            | —                       |
-| Inline execution (logic)      | default    | default          | —                       |
+| Brainstorm / spec             | default    | `xhigh`          | `ultrathink` on key turns |
+| Plan writing                  | default    | `xhigh`          | —                       |
+| Review-note distillation      | default    | `xhigh`          | —                       |
+| Inline execution              | default    | `xhigh`          | —                       |
 | SDD subagent (mechanical)     | fast typer | n/a              | —                       |
 | SDD subagent (multi-file)     | mid typer  | `medium`–`high`  | —                       |
-| PR review                     | default    | default          | `ultrathink` for big diffs |
-| Fix dispatch (decision)       | default    | default          | —                       |
+| PR review                     | default    | `xhigh`          | `ultrathink` for big diffs |
+| Fix dispatch (decision)       | default    | `xhigh`          | —                       |
 | Fix typing (mechanical)       | fast typer | n/a              | —                       |
 | Fix typing (judgment)         | mid typer  | `medium`         | —                       |
-| Fix typing (architectural)    | default, inline | default     | `ultrathink`            |
-| Verify + merge                | default    | `low`            | —                       |
+| Fix typing (architectural)    | default, inline | `xhigh`     | `ultrathink`            |
+| Verify + merge                | default    | `xhigh`          | —                       |
 
-Set effort with `/effort <level>` in the session, with `--effort
-<level>` on launch, or via `effort:` frontmatter on a skill or subagent
-to scope the override to that role. The `CLAUDE_CODE_EFFORT_LEVEL` env
-var beats all of those when set.
+Pin `xhigh` per model in `settings.json` → `modelSettings` so every
+session starts there. A level can also come from `/effort <level>` in
+the session, `--effort <level>` on launch, or `effort:` frontmatter on
+a subagent (for the subagent's run) or a skill (for the rest of that
+turn). The `CLAUDE_CODE_EFFORT_LEVEL` env var beats all of those when
+set.
 
 ### Artefact locations (gitignored)
 
