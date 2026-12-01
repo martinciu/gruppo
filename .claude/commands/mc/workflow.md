@@ -482,9 +482,10 @@ yesterday, run the rest now".
 
 R's report gets the answer you'd usually give: **accept
 recommendations**. Apply-to-intent, grouped and unbucketed findings go
-through `/mc:fix`; *Drop* findings are skipped. Unapplied 🔴 findings
-never stop the run — they lead the final summary under "Decide before
-merge", because the merge is yours.
+through `/mc:fix`; *Drop* findings are skipped. 🔴 findings the
+reviewer deferred or dropped never stop the run — they lead the final
+summary under "Decide before merge", because the merge is yours. An
+approved 🔴 that can't be fixed does stop it (see Stops).
 
 ### Follow-up issues
 
