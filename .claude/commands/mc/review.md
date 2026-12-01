@@ -27,14 +27,22 @@ comments — pinned by `/mc:brainstorm` at creation time.
     feature_id=$(bd list --label "branch:$branch" --type feature \
       --json | jq -r '.[0].id // empty')
 
-If `$feature_id` resolved, read the pinned paths:
+If `$feature_id` resolved, read the pinned paths. bd ≥ 1.1.2 no longer
+returns `comments` from `bd show --json`, so pins are read with
+`bd comments` (`head -1` because a re-pinned bead carries duplicates):
 
-    slug=$(bd show "$feature_id" --json \
-      | jq -r '.[0].comments[] | .text | select(test("^slug: ")) | sub("^slug: "; "")')
-    plan_path=$(bd show "$feature_id" --json \
-      | jq -r '.[0].comments[] | .text | select(test("^plan: ")) | sub("^plan: "; "")')
-    note_path=$(bd show "$feature_id" --json \
-      | jq -r '.[0].comments[] | .text | select(test("^review-note: ")) | sub("^review-note: "; "")')
+    slug=$(bd comments "$feature_id" --json \
+      | jq -r '(if type=="array" then . else (.comments // []) end)[]
+               | .text | select(startswith("slug: ")) | sub("^slug: "; "")' \
+      | head -1)
+    plan_path=$(bd comments "$feature_id" --json \
+      | jq -r '(if type=="array" then . else (.comments // []) end)[]
+               | .text | select(startswith("plan: ")) | sub("^plan: "; "")' \
+      | head -1)
+    note_path=$(bd comments "$feature_id" --json \
+      | jq -r '(if type=="array" then . else (.comments // []) end)[]
+               | .text | select(startswith("review-note: ")) | sub("^review-note: "; "")' \
+      | head -1)
 
 `$ARGUMENTS`, if non-empty, **overrides** the slug from the bead (use
 when reviewing a different feature than the current branch suggests).
@@ -70,9 +78,10 @@ If `bd status` exits 0, record the PR number on the feature bead. The
 idempotency check avoids duplicate `pr:` comments on re-invocations.
 
     pr_number=$(gh pr view --json number -q .number)
-    if ! bd show "$feature_id" --json \
+    if ! bd comments "$feature_id" --json \
          | jq -e --arg pr "pr: #$pr_number" \
-           '.[0].comments[] | select(.text == $pr)' >/dev/null; then
+           '(if type=="array" then . else (.comments // []) end)[] | select(.text == $pr)' \
+         >/dev/null; then
       bd comment "$feature_id" "pr: #$pr_number"
     fi
 
