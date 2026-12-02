@@ -350,14 +350,29 @@ Resume E via SendMessage with this exact message:
 
 ## Step 6 — CI
 
-1. **"No CI configured" is decided from the repo, never from the PR:**
+1. **Find what posts checks in this repo.** Decide it from the repo and
+   its history, never from this PR's `no checks reported`. There are two
+   sources:
+   - **Workflows**, the files in `.github/workflows/`:
 
-       find "$(git rev-parse --show-toplevel)/.github/workflows" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -1
+         find "$(git rev-parse --show-toplevel)/.github/workflows" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -1
 
-   It prints nothing → no CI is configured. (Not a `*.yml *.yaml` glob:
-   zsh aborts the whole command when one pattern has no match, so a repo
-   with only `.yml` files would print nothing.) Treat that as a pass, note
-   `no CI configured` for the summary, and skip the rest of this step.
+     (Not a `*.yml *.yaml` glob: zsh aborts the whole command when one
+     pattern has no match, so a repo with only `.yml` files would print
+     nothing.)
+   - **Apps**, which post checks without any file in the repo (Cloudflare
+     Workers Builds, Vercel, CodeQL). Read them from the last merged PRs:
+
+         gh pr list --state merged --limit 5 --json statusCheckRollup \
+           --jq '[.[].statusCheckRollup[] | select(.__typename == "StatusContext" or .workflowName == "") | (.name // .context)] | unique | .[]'
+
+     An app that checked recent PRs will check this one too. If this
+     prints any name, the verdict is **applies** (name the app check):
+     skip item 2 and go to item 3.
+
+   If neither command prints anything, no CI is configured. Treat that as
+   a pass, note `no CI configured` for the summary, and skip the rest of
+   this step. If only workflows exist, go to item 2.
 2. **Workflows exist → decide whether any of them runs on this PR.**
    Workflows often run only on some paths (a dotfiles repo whose CI runs
    only when its container image changes), so having workflows doesn't
