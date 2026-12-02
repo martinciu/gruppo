@@ -482,8 +482,10 @@ there is no brainstorm conversation. The conductor checks the issue's
 fix sketch against the code, writes a short spec from it and runs the
 rest, so your first touch is the PR. Only the label opens this lane:
 the conductor never decides on its own that an issue needs no
-brainstorm. If the sketch is missing, doesn't match the code, or leaves
-more than one reasonable fix, it stops with one question.
+brainstorm. It finds the cited code by content, so line numbers that
+have shifted since the issue was written don't stop it. If the sketch
+is missing, describes a problem the code no longer has, or leaves more
+than one reasonable fix, it stops with one question.
 
 ### Fix policy
 
@@ -539,8 +541,9 @@ question — no notifications. Answer there and it continues from that
 step. It stops when:
 
 - a PR is already open, or already merged, for the branch at entry;
-- a `quick-fix` issue's sketch is missing, doesn't match the code, or
-  leaves more than one reasonable fix;
+- a `quick-fix` issue's sketch is missing, describes a problem the code
+  no longer has, or leaves more than one reasonable fix (shifted line
+  numbers don't count);
 - E reports a design flaw, an unrecoverable test failure, a failed
   smoke test it couldn't fix, or a failed push;
 - R reports an approved 🔴 as unfixable;

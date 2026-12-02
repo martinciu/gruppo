@@ -132,13 +132,17 @@ owner's first touch is the PR.
 
 1. Follow `brainstorm.md` **Step 2** (classify surfaces, load skills,
    context7). Don't load `superpowers:brainstorming`.
-2. **Check the sketch against the code.** Read every `file:line` the
-   issue cites and confirm the Observed behaviour is there. **Stop** with
-   one question when:
+2. **Check the sketch against the code.** Find each place the issue
+   cites by its content (the function, type or quoted code), not by its
+   line number alone: line numbers in an issue go stale as soon as other
+   commits land above them. When the code now sits at other lines, use
+   the current ones and record them in the spec. Shifted line numbers
+   are never a reason to stop. Then confirm the Observed behaviour is
+   still there. **Stop** with one question when:
    - the issue has no usable sketch (no target location, or no Expected
      behaviour);
-   - the code doesn't match the Observed (already fixed, moved, or
-     different);
+   - the Observed behaviour is gone (already fixed), or the code has
+     changed so much that the sketch no longer applies;
    - more than one reasonable change reaches the Expected behaviour.
 
    Continue here with the owner's answer. If the answer is that the issue
@@ -393,8 +397,9 @@ continue from the stopped step.
 Stop conditions:
 
 - a PR is already open, or already merged, for this branch at entry (Step 0);
-- a `quick-fix` issue has no usable sketch, doesn't match the code, or
-  leaves more than one reasonable fix (Step 1);
+- a `quick-fix` issue has no usable sketch, describes a problem the code
+  no longer has, or leaves more than one reasonable fix (Step 1) —
+  shifted line numbers don't count;
 - E reports a design flaw, an unrecoverable test failure, or a failed
   smoke test it couldn't fix (Steps 3 and 5), or a failed push (Step 5);
 - R reports an approved 🔴 as unfixable (Step 4);
