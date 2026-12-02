@@ -391,8 +391,9 @@ Resume E via SendMessage with this exact message:
      `sandbox.yml runs only on sandbox/**, .config/fish/** and similar;
      this PR changes scripts/test-i.sh`.
 3. **Wait for the checks to register.** Right after a push,
-   `gh pr checks` says `no checks reported`; on a repo with workflows
-   that means "not registered yet", never "no CI". Poll in a
+   `gh pr checks` says `no checks reported` even when checks are on
+   their way, so one early reading proves nothing. Only the poll running
+   out decides, and the verdict sets what that means (below). Poll in a
    **background** Bash command (`run_in_background: true`; a foreground
    `sleep` is blocked): `gh pr checks <N>` every 15 s, until its output
    no longer contains `no checks reported`, for `<tries>` tries:
