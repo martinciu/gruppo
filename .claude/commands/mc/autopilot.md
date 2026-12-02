@@ -23,7 +23,8 @@ merge.
 - You **dispatch** phase subagents, **answer** the existing commands'
   gates with the policy written in this file, and **report**.
 - You **never write, review or fix code**, and never read diffs. You read
-  subagents' result lines, bead state and `gh` status — nothing else.
+  subagents' result lines, bead state and `gh` status, plus, in Step 6,
+  the workflows' triggers and the PR's changed file names. Nothing else.
   This keeps the brainstorm out of the code and the reviewer's eyes fresh.
 - The manual `/mc:*` workflow is untouched. This command drives the same
   command files (`brainstorm.md`, `review-note.md`, `/mc:execute`,
@@ -349,30 +350,86 @@ Resume E via SendMessage with this exact message:
 
 ## Step 6 — CI
 
-1. **"No CI configured" is decided from the repo, never from the PR:**
+1. **Find what posts checks in this repo.** Decide it from the repo and
+   its history, never from this PR's `no checks reported`. There are two
+   sources:
+   - **Workflows**, the files in `.github/workflows/`:
 
-       find "$(git rev-parse --show-toplevel)/.github/workflows" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -1
+         find "$(git rev-parse --show-toplevel)/.github/workflows" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null | head -1
 
-   It prints nothing → no CI is configured. (Not a `*.yml *.yaml` glob:
-   zsh aborts the whole command when one pattern has no match, so a repo
-   with only `.yml` files would print nothing.) Treat that as a pass, note
-   `no CI configured` for the summary, and skip the rest of this step.
-2. **Workflows exist → wait for the checks to register.** Right after a
-   push, `gh pr checks` says `no checks reported`; on a repo with
-   workflows that means "not registered yet", never "no CI". Poll in a
+     (Not a `*.yml *.yaml` glob: zsh aborts the whole command when one
+     pattern has no match, so a repo with only `.yml` files would print
+     nothing.)
+   - **Apps**, which post checks without any file in the repo (Cloudflare
+     Workers Builds, Vercel, CodeQL). Read them from the last merged PRs:
+
+         gh pr list --state merged --limit 5 --json statusCheckRollup \
+           --jq '[.[].statusCheckRollup[] | select(.__typename == "StatusContext" or .workflowName == "") | (.name // .context)] | unique | .[]'
+
+     An app that checked recent PRs will check this one too. If this
+     prints any name, the verdict is **applies** (name the app check):
+     skip item 2 and go to item 3.
+
+   If neither command prints anything, no CI is configured. Treat that as
+   a pass, note `no CI configured` for the summary, and skip the rest of
+   this step. If only workflows exist, go to item 2.
+2. **Workflows exist → decide whether any of them runs on this PR.**
+   Workflows often run only on some paths (a dotfiles repo whose CI runs
+   only when its container image changes), so having workflows doesn't
+   mean this PR gets checks. Get the PR's changed file names (names
+   only, which isn't reading the diff) and its branches:
+
+       gh pr diff <N> --name-only
+       gh pr view <N> --json baseRefName,headRefName
+
+   Then read the `on:` block of each workflow file. A workflow
+   **applies** when one of its triggers fires on this PR:
+   - `pull_request` or `pull_request_target`, when all of these hold:
+     - its `branches` / `branches-ignore` admit the base branch;
+     - its `types`, if listed, include `opened`, `synchronize` or
+       `reopened`;
+     - its `paths` / `paths-ignore` admit at least one changed file.
+   - `push`, when its `branches` / `branches-ignore` admit the head
+     branch and its `paths` / `paths-ignore` admit at least one changed
+     file. A `push` that lists only `tags` never fires on a branch.
+   - Other events (`schedule`, `workflow_dispatch`, `workflow_call`,
+     `workflow_run`, …) never fire on a PR.
+
+   Path filters follow the Actions glob rules: `*` doesn't match `/`,
+   `**` does, and a `!` pattern removes the files that the patterns
+   before it matched.
+
+   When you can't tell whether a workflow applies, count it as applying.
+   Your verdict:
+   - **applies** — name the workflow(s);
+   - **none applies** — record one short reason for the summary, e.g.
+     `sandbox.yml runs only on sandbox/**, .config/fish/** and similar;
+     this PR changes scripts/test-i.sh`.
+3. **Wait for the checks to register.** Right after a push,
+   `gh pr checks` says `no checks reported` even when checks are on
+   their way, so one early reading proves nothing. Only the poll running
+   out decides, and the verdict sets what that means (below). Poll in a
    **background** Bash command (`run_in_background: true`; a foreground
-   `sleep` is blocked): `gh pr checks <N>` every 15 s, for up to 5 min,
-   until its output no longer contains `no checks reported`.
+   `sleep` is blocked): `gh pr checks <N>` every 15 s, until its output
+   no longer contains `no checks reported`, for `<tries>` tries:
 
-       for i in $(seq 20); do
+       for i in $(seq <tries>); do
          gh pr checks <N> 2>&1 | grep -q 'no checks reported' || exit 0
          sleep 15
        done
        exit 1
 
-   Wait for its completion notification. Exit 1 (still none after 5 min)
-   → **Stop** with `CI didn't start on PR #<N>`.
-3. **Then watch the checks:**
+   - **applies** → 20 tries (5 min);
+   - **none applies** → 4 tries (1 min). This only confirms your
+     verdict: checks normally register within seconds of the push.
+
+   Wait for its completion notification.
+   - **Exit 0** → checks registered; go to item 4. This holds even when
+     your verdict was **none applies**: the checks overrule it.
+   - **Exit 1 on applies** → **Stop** with `CI didn't start on PR #<N>`.
+   - **Exit 1 on none applies** → a pass. Note
+     `no CI for this PR — <reason>` for the summary and go to **Step 7**.
+4. **Then watch the checks:**
 
        gh pr checks <N> --watch --interval 30
 
@@ -403,7 +460,8 @@ Stop conditions:
 - E reports a design flaw, an unrecoverable test failure, or a failed
   smoke test it couldn't fix (Steps 3 and 5), or a failed push (Step 5);
 - R reports an approved 🔴 as unfixable (Step 4);
-- CI is red, didn't start, or is still pending after 30 min (Step 6);
+- CI is red, didn't start although a workflow applies to the PR, or is
+  still pending after 30 min (Step 6);
 - any phase subagent fails in a way this session can't classify.
 
 ## Step 7 — Summary
@@ -424,7 +482,8 @@ What goes under each heading:
 - **⚠️ Decide before merge** — first, so it can't be missed:
   `Smoke test not run: <reason>` if a smoke gap was recorded; every 🔴
   among the FILED, LINKED and DROPPED lines; every UNFIXABLE line.
-- **🔗 PR** — the link, plus `CI green` or `no CI configured`. On the
+- **🔗 PR** — the link, plus `CI green`, `no CI configured` or
+  `no CI for this PR — <reason>`. On the
   quick-fix lane, add `quick-fix lane — spec written from the issue, no
   brainstorm`.
 - **✅ Fixed** — the FIXED lines.
