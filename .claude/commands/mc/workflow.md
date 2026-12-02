@@ -485,13 +485,21 @@ the conductor never decides on its own that an issue needs no
 brainstorm. It finds the cited code by content, so line numbers that
 have shifted since the issue was written don't stop it. If the sketch
 is missing, describes a problem the code no longer has, or leaves more
-than one reasonable fix, it stops with one question.
+than one reasonable fix, it stops with one question. The spec covers
+every place the problem occurs, not only the cited one, and its
+out-of-scope list names only design questions and large changes, so
+the review doesn't turn the same defect in a sibling file into another
+follow-up.
 
 ### Fix policy
 
 R's report gets the answer you'd usually give: **accept
 recommendations**. Apply-to-intent, grouped and unbucketed findings go
-through `/mc:fix`; *Drop* findings are skipped. 🔴 findings the
+through `/mc:fix`; *Drop* findings are skipped. The reviewer's *Defer*
+bucket is narrow: a finding that needs a design decision, a clear fix
+of roughly 50 or more lines, or work the review-focus note deferred.
+Everything else, including small, clear fixes the plan never mentions
+and every instance of a pattern, is fixed in the same PR. 🔴 findings the
 reviewer deferred or dropped never stop the run — they lead the final
 summary under "Decide before merge", because the merge is yours. An
 approved 🔴 that can't be fixed does stop it (see Stops).

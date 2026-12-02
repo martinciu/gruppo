@@ -132,6 +132,16 @@ Produce a single review report with two sections:
      (if the project has a review protocol per above) — also metadata only,
    - a file:line citation.
 
+   **One pattern, one finding.** When what you found is one instance of a
+   pattern (the same defect in several files or call sites, or a rule
+   this PR applies in some places and misses in others), search the repo
+   for the other instances before you write the report. Put them all in
+   that one finding: the first location is its file:line citation, and
+   the rest go in an `Also at:` line, inside or outside the diff. The fix
+   then covers every instance in this PR. Never split the instances into
+   separate findings, and never leave the ones outside the diff for a
+   follow-up.
+
    Order entries by severity (🔴 → 🟡 → 🟢), then by origin within a tier,
    but the numbers are global and unique across the whole list. Example:
    `1. 🔴 [drift] ...`, `2. 🔴 [lens] ...`, `3. 🟡 [drift] ...`,
@@ -148,11 +158,26 @@ Produce a single review report with two sections:
      reasoning thread and should be fixed in one pass rather than separately.
      Format: `Group A: 1, 4, 7 — same regex in <file>`. One-line rationale
      per group. Skip the section if nothing naturally groups.
-   - **Defer to a follow-up issue** — findings that are real but out of
-     scope for this PR (orthogonal refactor, broader cleanup, deferred work
-     the note already flagged, anything that would balloon the diff). For
-     each, propose a one-line `gh issue create` title. Don't open the issue
-     here — just recommend.
+   - **Defer to a follow-up issue** — only findings that meet at least one
+     of these tests:
+     - **needs a design decision** this PR can't make: an open question,
+       or more than one reasonable fix with real trade-offs;
+     - **is large**: even a clear fix would change roughly 50 or more
+       lines;
+     - **was deferred in the review-focus note**: its Deferred / out of
+       scope section names this specific work. A broad line there (such
+       as "no restructuring") doesn't cover a small, clear fix.
+
+     Everything else is applied in this PR (leave it unbucketed, or group
+     it), even when the plan never mentions it or the fix sits in a file
+     the diff doesn't touch. Falling outside the plan is not a reason to
+     defer, and neither is a limit the plan or the note set to keep the
+     diff small (such as "additions only", "comment changes only" or "the
+     diff stays confined to the check lines"): a small, clear fix costs
+     less here than as a follow-up PR with its own review. Other instances of a pattern
+     are never deferred (see "One pattern, one finding"). For each
+     deferred finding, name the test it meets and propose a one-line
+     `gh issue create` title. Don't open the issue here — just recommend.
    - **Drop** — findings you'd skip entirely (nits that aren't worth the
      churn, false positives on a second look). Optional; omit if empty.
 
@@ -189,6 +214,9 @@ when it clears that bar.
 Observed: <what we saw>
 Expected: <what the note or project lens prescribed>
 
+# Include only if the finding is a pattern with more than one location:
+Also at: <file:line>, <file:line>, …
+
 # Include only if the issue isn't obvious from reading the diff:
 Reproduction: <steps>
 
@@ -213,7 +241,11 @@ Before creating each bead, verify:
   (`[lens]` findings are usually pattern-matching against project
   style, leaning the mid typer; `[drift]` findings are often a single
   concrete line, leaning the fast typer).
-- `file:line` citation that resolves in the current diff.
+- `file:line` citation that resolves in the current diff (or, for a
+  pattern whose remaining instances all sit outside the diff, in the
+  repo).
+- `Also at:` listing every other location when the finding is a
+  pattern; those locations may sit outside the diff.
 - Concrete `Observed` line (what's actually in the code right now).
 - Concrete `Expected` line (what should be there — exact bytes if
   mechanical, behaviour description otherwise).
