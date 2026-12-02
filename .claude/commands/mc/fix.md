@@ -253,6 +253,11 @@ explicitly threads `BEADS_ACTOR=<name>` as a leading clause in every
 `bd` invocation inside the subagent's prompt, e.g.:
 `BEADS_ACTOR=haiku-subagent bd update <id> --claim`.)
 
+Either way, fill the beads block's `<actor>` placeholder below with the
+same name, as a literal — not `"$BEADS_ACTOR"`: a leading
+`BEADS_ACTOR=…` clause doesn't expand inside its own arguments, so the
+variable would come out empty.
+
 ### Subagent prompt — add a beads block at the end
 
 Append this block to the subagent's brief, byte-exact:
@@ -261,9 +266,16 @@ Append this block to the subagent's brief, byte-exact:
 
     The finding you are fixing is bead `<finding_id>`.
 
-    Before starting:
+    Before starting, claim it. An approved finding is `approved`, and
+    `bd update --claim` only takes an `open` bead, so fall back to a
+    conditional take from `approved`:
 
-        bd update <finding_id> --claim
+        bd update <finding_id> --claim 2>/dev/null \
+          || bd update <finding_id> --if-status approved \
+               --status in_progress --assignee <actor>
+
+    If both fail, carry on: the claim is bookkeeping, not a gate. Still
+    make the fix and run the two `bd` steps below.
 
     After producing the diff (do not commit — return the diff to the
     caller), set:
@@ -282,7 +294,10 @@ When the subagent returns its diff:
 2. Stage and commit (existing behaviour).
 3. Close the finding bead:
 
-       bd close <finding_id> -r "fixed in <commit-sha>"
+       bd close <finding_id> --force -r "fixed in <commit-sha>"
+
+   `--force` because the typer claimed the bead under its own actor;
+   the dispatcher, who verified and committed the diff, owns the close.
 
 4. Print: `bead <finding_id> closed`.
 
