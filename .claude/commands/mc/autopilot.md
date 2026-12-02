@@ -152,8 +152,19 @@ owner's first touch is the PR.
    in the same `YYYY-MM-DD-<topic>` form a brainstorm uses, the issue
    referenced in its frontmatter as `brainstorm.md` Step 3 requires, and
    `lane: quick-fix` beside it. Keep it short: the problem (Observed),
-   the target behaviour (Expected), the files in scope, what stays out of
+   the target behaviour (Expected), where the fix goes, what stays out of
    scope, and how the fix will be verified.
+   - **Where the fix goes** is every place the problem occurs, not only
+     the place the issue cites. Search the repo for the same defect
+     (sibling files, the same call pattern) and list each instance. The
+     size limit below never splits them: every instance stays in scope.
+   - **Out of scope** names only work that needs a design decision or
+     would add roughly 50 or more lines. Never list another instance of
+     this problem, a small, clear fix next to it, or a limit on the kind
+     of change (such as "comment changes only" when the issue's
+     done-when says so): the review-note's Deferred section is written
+     from this list, and `/mc:review` defers whatever that section
+     names.
 4. Print exactly this line and go on to Step 2 in the same turn:
 
        ✈️ quick-fix — autopilot takes it from here. Next stop: a PR for you to merge.
