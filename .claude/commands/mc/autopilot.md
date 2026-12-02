@@ -156,7 +156,8 @@ owner's first touch is the PR.
    scope, and how the fix will be verified.
    - **Where the fix goes** is every place the problem occurs, not only
      the place the issue cites. Search the repo for the same defect
-     (sibling files, the same call pattern) and list each instance.
+     (sibling files, the same call pattern) and list each instance. The
+     size limit below never splits them: every instance stays in scope.
    - **Out of scope** names only work that needs a design decision or
      would add roughly 50 or more lines. Never list another instance of
      this problem, a small, clear fix next to it, or a limit on the kind

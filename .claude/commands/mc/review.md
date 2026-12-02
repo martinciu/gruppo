@@ -139,8 +139,8 @@ Produce a single review report with two sections:
    that one finding: the first location is its file:line citation, and
    the rest go in an `Also at:` line, inside or outside the diff. The fix
    then covers every instance in this PR. Never split the instances into
-   separate findings, and never leave the ones outside the diff for a
-   follow-up.
+   separate findings, and never fix some here while leaving the rest
+   (inside or outside the diff) for a follow-up.
 
    Order entries by severity (🔴 → 🟡 → 🟢), then by origin within a tier,
    but the numbers are global and unique across the whole list. Example:
@@ -174,10 +174,12 @@ Produce a single review report with two sections:
      defer, and neither is a limit the plan or the note set to keep the
      diff small (such as "additions only", "comment changes only" or "the
      diff stays confined to the check lines"): a small, clear fix costs
-     less here than as a follow-up PR with its own review. Other instances of a pattern
-     are never deferred (see "One pattern, one finding"). For each
-     deferred finding, name the test it meets and propose a one-line
-     `gh issue create` title. Don't open the issue here — just recommend.
+     less here than as a follow-up PR with its own review. A pattern is
+     never split (see "One pattern, one finding"): the size test applies
+     to the finding as a whole, so either every instance lands here or the
+     whole pattern goes into one follow-up. For each deferred finding,
+     name the test it meets and propose a one-line `gh issue create`
+     title. Don't open the issue here — just recommend.
    - **Drop** — findings you'd skip entirely (nits that aren't worth the
      churn, false positives on a second look). Optional; omit if empty.
 
@@ -241,9 +243,8 @@ Before creating each bead, verify:
   (`[lens]` findings are usually pattern-matching against project
   style, leaning the mid typer; `[drift]` findings are often a single
   concrete line, leaning the fast typer).
-- `file:line` citation that resolves in the current diff (or, for a
-  pattern whose remaining instances all sit outside the diff, in the
-  repo).
+- `file:line` citation that resolves in the current diff, or in the
+  repo when the finding sits outside the diff.
 - `Also at:` listing every other location when the finding is a
   pattern; those locations may sit outside the diff.
 - Concrete `Observed` line (what's actually in the code right now).
