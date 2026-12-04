@@ -10,7 +10,7 @@ file="$root/.claude/commands/mc/factory.md"
 
 cmd=$(ruby -ryaml -e '
   fail = ->(msg) { print msg; exit 1 }
-  m = File.read(ARGV[0]).match(/\A---\n(.*?)\n---\n/m) or fail.("no frontmatter")
+  m = File.read(ARGV[0], encoding: "UTF-8").match(/\A---\n(.*?)\n---\n/m) or fail.("no frontmatter")
   fm = YAML.safe_load(m[1])
   fm["description"].is_a?(String) or fail.("description is not a String")
   hook = fm.dig("hooks", "Stop", 0, "hooks", 0)
@@ -39,9 +39,10 @@ check() {
       else echo "FAIL $n: expected allow, got rc=$rc out=$out"; failed=1; fi ;;
     block)
       if [ "$rc" -eq 0 ] && printf '%s' "$out" \
-        | jq -e '.decision == "block" and (.reason | test("factory.md"))' >/dev/null 2>&1
+        | jq -e '.decision == "block" and (.reason | startswith("Headless /mc:factory run:")) and (.reason | contains("factory.md"))' >/dev/null 2>&1
       then echo "ok $n block"
       else echo "FAIL $n: expected block, got rc=$rc out=$out"; failed=1; fi ;;
+    *) echo "FAIL $n: unknown expectation $expect"; failed=1 ;;
   esac
 }
 
@@ -57,8 +58,6 @@ check 6 block '{background_tasks: [], last_assistant_message: "Plan written."}'
 check 7 block '{background_tasks: [], last_assistant_message: "  FACTORY: merge-ready PR #12"}'
 check 8 block '{background_tasks: [], last_assistant_message: "`FACTORY: merge-ready PR #12`"}'
 check 9 block '{background_tasks: []}'
-# Blocks every time: no early allow once a block has already nudged the turn.
-check 11 block '{background_tasks: [], stop_hook_active: true, last_assistant_message: "Plan written."}'
 
 # Case 10: jq missing from PATH (launchd env). The hook must fail safe:
 # never exit 2 (a blocking error) and never print a block decision.
@@ -70,5 +69,8 @@ if [ "$rc" -ne 2 ] && ! printf '%s' "$out" | grep -q '"block"'; then
 else
   echo "FAIL 10: expected rc!=2 and no block without jq, got rc=$rc out=$out"; failed=1
 fi
+
+# Blocks every time: no early allow once a block has already nudged the turn.
+check 11 block '{background_tasks: [], stop_hook_active: true, last_assistant_message: "Plan written."}'
 
 exit $failed
