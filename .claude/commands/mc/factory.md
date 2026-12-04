@@ -1,21 +1,21 @@
 ---
-description: Headless quick-fix factory run — drive /mc:autopilot for issue <n> unchanged and end with one FACTORY: line for the daemon
+description: "Headless quick-fix factory run — drive /mc:autopilot for issue <issue> unchanged and end with one FACTORY: line for the daemon"
 argument-hint: <issue-number>
 ---
 
 This run's issue argument: "$ARGUMENTS".
 
 That line is the only place this file names its own argument; below, it
-is `<n>`. When this file is Read instead of invoked as a command, that
-line shows the bare placeholder, and `<n>` is the issue number the prompt
-names. If `<n>` is empty, Stop at once, printing:
+is `<issue>`. When this file is Read instead of invoked as a command, that
+line shows the bare placeholder, and `<issue>` is the issue number the prompt
+names. If `<issue>` is empty, Stop at once, printing:
 
     ⏸ autopilot stopped — Step 0: no issue number
     <one state line: the branch; nothing done>
     Which issue should this run take?
     FACTORY: stopped — Step 0: no issue number
 
-You run **one `/mc:autopilot` run for issue `<n>`, headless.** The
+You run **one `/mc:autopilot` run for issue `<issue>`, headless.** The
 quick-fix factory daemon (dotfiles `quickfix-factory`) starts you with
 `claude -p` and reads only the `FACTORY:` line that ends your final
 message. From it, the daemon decides whether to merge, hand the PR to the
@@ -28,9 +28,10 @@ unchanged: this file adds three overrides and nothing else.
    follow it. Never invoke `/mc:autopilot` through the Skill tool: its
    Stops and its Step 7 must stay in this session, where the overrides
    below apply.
-2. **Substitution.** `autopilot.md` names its own issue argument once, on
-   its line 6, with its argument placeholder. Read that placeholder as
-   `<n>`. Its "may be empty" case never applies here: wherever it chooses
+2. **Substitution.** `autopilot.md` names its own issue argument once,
+   in its opening line `This run's issue argument (may be empty): …`, with
+   its argument placeholder. Read that placeholder as `<issue>`. Its
+   "may be empty" case never applies here: wherever it chooses
    between its argument and the feature bead, take the argument.
 
 ## Overrides
@@ -52,6 +53,13 @@ from a subagent's result:
 3. end the turn.
 
 The added line comes after the Stop block, never instead of it.
+
+Any other end of a turn before Step 7's summary is a Stop too: a question
+for the owner (the interactive lane's brainstorm questions or spec
+approval, an issue `brainstorm.md` Step 1 can't resolve) or an error you
+can't get past. Print the Stop block for the step you are in, with the
+question as its question line, then the
+`FACTORY: stopped — <step>: <reason>` line, and end the turn.
 
 ### B — Step 7 ends with a `merge-ready` or `needs-you` line
 
@@ -103,3 +111,6 @@ The daemon parses the last line of your final message that starts with
   item to one line.
 - The dashes are em dashes (`—`, U+2014) with a space on each side, and
   `#` sits directly before the PR number.
+- It starts at column 0 with `FACTORY: ` — no indent, no backticks, bold,
+  quote marker or list bullet — and a needs-you item is copied without its
+  own bullet marker.
