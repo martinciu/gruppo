@@ -57,6 +57,8 @@ check 6 block '{background_tasks: [], last_assistant_message: "Plan written."}'
 check 7 block '{background_tasks: [], last_assistant_message: "  FACTORY: merge-ready PR #12"}'
 check 8 block '{background_tasks: [], last_assistant_message: "`FACTORY: merge-ready PR #12`"}'
 check 9 block '{background_tasks: []}'
+# Blocks every time: no early allow once a block has already nudged the turn.
+check 11 block '{background_tasks: [], stop_hook_active: true, last_assistant_message: "Plan written."}'
 
 # Case 10: jq missing from PATH (launchd env). The hook must fail safe:
 # never exit 2 (a blocking error) and never print a block decision.
