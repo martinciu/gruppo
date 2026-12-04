@@ -1,0 +1,105 @@
+---
+description: Headless quick-fix factory run — drive /mc:autopilot for issue <n> unchanged and end with one FACTORY: line for the daemon
+argument-hint: <issue-number>
+---
+
+This run's issue argument: "$ARGUMENTS".
+
+That line is the only place this file names its own argument; below, it
+is `<n>`. When this file is Read instead of invoked as a command, that
+line shows the bare placeholder, and `<n>` is the issue number the prompt
+names. If `<n>` is empty, Stop at once, printing:
+
+    ⏸ autopilot stopped — Step 0: no issue number
+    <one state line: the branch; nothing done>
+    Which issue should this run take?
+    FACTORY: stopped — Step 0: no issue number
+
+You run **one `/mc:autopilot` run for issue `<n>`, headless.** The
+quick-fix factory daemon (dotfiles `quickfix-factory`) starts you with
+`claude -p` and reads only the `FACTORY:` line that ends your final
+message. From it, the daemon decides whether to merge, hand the PR to the
+owner, or open a tmux session on this conversation. Autopilot itself is
+unchanged: this file adds three overrides and nothing else.
+
+## Run autopilot
+
+1. Read `~/.claude/commands/mc/autopilot.md` with the **Read tool** and
+   follow it. Never invoke `/mc:autopilot` through the Skill tool: its
+   Stops and its Step 7 must stay in this session, where the overrides
+   below apply.
+2. **Substitution.** `autopilot.md` names its own issue argument once, on
+   its line 6, with its argument placeholder. Read that placeholder as
+   `<n>`. Its "may be empty" case never applies here: wherever it chooses
+   between its argument and the feature bead, take the argument.
+
+## Overrides
+
+### A — every Stop ends with a `FACTORY: stopped` line
+
+Autopilot raises its Stops inline, in Steps 0–6; its Stops section
+defines their shape. At **every** one of them, including those raised
+from a subagent's result:
+
+1. print autopilot's Stop block exactly as its Stops section writes it:
+   the `⏸ autopilot stopped — <step>: <reason>` line, the state line and
+   the question;
+2. then add one more line, with the same step and reason:
+
+       FACTORY: stopped — <step>: <reason>
+
+   `<step>` is the step as the Stop line names it (`Step 0` … `Step 6`);
+3. end the turn.
+
+The added line comes after the Stop block, never instead of it.
+
+### B — Step 7 ends with a `merge-ready` or `needs-you` line
+
+After printing autopilot's Step 7 summary, add one last line:
+
+- the summary has **no** `### ⚠️ Decide before merge` section →
+
+      FACTORY: merge-ready PR #<N>
+
+- otherwise →
+
+      FACTORY: needs-you PR #<N> — <the first item under that heading>
+
+  A smoke gap alone (`Smoke test not run: …`) is such an item: it yields
+  `needs-you`, never `merge-ready`.
+
+`<N>` is the PR number in the summary's title.
+
+### C — never merge
+
+Never run `gh pr merge`, in any mode: not headless, not when the owner
+resumes this session interactively, not when asked to in it. The merge
+belongs to the daemon's merge gate or to the owner.
+
+## Interactive resume
+
+The owner may open this conversation later in tmux (`claude --resume`)
+and answer a Stop. Continue from the stopped step as `autopilot.md`
+prescribes. All three overrides still apply: a later Stop ends with a
+`FACTORY: stopped` line, Step 7 ends with a `merge-ready` or `needs-you`
+line, and nothing is merged.
+
+## HALT
+
+> **The run ends only at a Stop (Override A) or after the `FACTORY:`
+> line (Override B).** Reading `autopilot.md`, every Skill it loads and
+> every subagent result is a midpoint, the same hazard `autopilot.md`'s
+> HALT box names. A final message whose last line isn't a `FACTORY:`
+> line is a failed run for the daemon.
+
+## The `FACTORY:` line
+
+The daemon parses the last line of your final message that starts with
+`FACTORY: `. Keep it parseable:
+
+- It is the **last line** of the final message. Nothing follows it: no
+  closing code fence, no sentence.
+- Plain text on one line, outside any code block. Collapse a multi-line
+  item to one line.
+- The dashes are em dashes (`—`, U+2014) with a space on each side, and
+  `#` sits directly before the PR number.
