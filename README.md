@@ -53,7 +53,7 @@ shipped with any plugin — symlink them manually if you want them:
 | `/mc:fix`                | Apply fixes at the right model tier (fast typer / mid typer / inline) |
 | `/mc:review-note`        | Distill brainstorm context into a one-page review-focus note |
 | `/mc:autopilot`          | One command: brainstorm as usual (none for `quick-fix` issues), then execute → review → fix → verify → CI via fresh subagents; stops at a PR for you to merge |
-| `/mc:factory`            | Headless run of `/mc:autopilot` for one quick-fix issue; ends with a `FACTORY:` line the quick-fix factory daemon (dotfiles `quickfix-factory`) reads — the daemon's merge gate or you merge, never the command |
+| `/mc:factory`            | Headless run of `/mc:autopilot` for one quick-fix issue; ends with a `FACTORY:` line the quick-fix factory daemon (dotfiles `quickfix-factory`) reads (a frontmatter Stop hook blocks a final message without it) — the daemon's merge gate or you merge, never the command |
 
 ## License
 
