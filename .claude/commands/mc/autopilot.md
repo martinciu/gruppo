@@ -156,7 +156,8 @@ owner's first touch is the PR.
    - more than one reasonable change reaches the Expected behaviour.
 
    Continue here with the owner's answer. If the answer is that the issue
-   needs a brainstorm after all, go to the interactive lane.
+   needs a brainstorm after all, record `lane` as `interactive` and go to
+   the interactive lane.
 3. **Write the spec** to `.superpowers/specs/<slug>.md`, with the slug
    in the same `YYYY-MM-DD-<topic>` form a brainstorm uses, the issue
    referenced in its frontmatter as `brainstorm.md` Step 3 requires, and
@@ -267,7 +268,7 @@ after the mode paragraph:
 
     Quick-fix lane — the owner's rules for this run, which override the skills where they differ:
     - Skip superpowers:executing-plans' Final Review: don't dispatch its whole-branch reviewer and don't run its fix pass. /mc:review runs next, in a fresh context, as this branch's one review. Write `Final review: skipped — autopilot quick-fix lane; /mc:review follows` to the ledger. Everything after the Final Review still runs: collect the rulings and deferred minors into your final message, delete this plan's workspace, use superpowers:finishing-a-development-branch, then do /mc:execute's Steps 4–5.
-    - Run the test commands where the plan names them. The plan runs the full suite once, as its last step; add no other full-suite runs.
+    - Run the test commands where the plan names them. Run the full test suite exactly once before the PR: as the plan's last step when the plan has one, otherwise as superpowers:finishing-a-development-branch's Verify Tests. A passing full-suite run with no commit after it also counts as that skill's Verify Tests and as /mc:execute's test check: don't re-run it.
 
 **Decisions on E's result** — read its four lines, in this order:
 
@@ -373,7 +374,7 @@ in:
     Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. You have only the plan, the review-note and the diff — that is intentional.
     This PR is on autopilot's quick-fix lane. The owner's rules for this review, which override /mc:review and the project's CLAUDE.md / CLAUDE.local.md where they differ:
     - One reviewer: you. Don't dispatch parallel lens subagents, even when the project's review protocol says to: a quick-fix PR is not a "non-trivial PR" for such a protocol. Load the lens skills that protocol names and that match this diff with the Skill tool yourself, and apply them in your single pass.
-    - Don't run the full test suite: E ran it before opening the PR. Targeted tests and mutation checks that confirm a finding are fine.
+    - Don't run the full test suite while reviewing: E ran it before opening the PR. Targeted tests and mutation checks that confirm a finding are fine.
     - Write the full report as /mc:review prescribes. Its closing question "Which findings should I apply?" is a midpoint, not the end of your turn: the owner's answer follows. Apply it and continue in the same turn.
 
 then the **quick-fix policy**: the policy reply above, verbatim, with
@@ -385,6 +386,7 @@ two changes:
 
 - after its five result-line formats, append:
 
+      Your final message is the only one autopilot reads: start it with the full report, verbatim (repeat it if you wrote it earlier in this turn), then the finding lines.
       After the finding lines, end with these three lines:
       PUSHED: <sha of the remote branch head, equal to local HEAD> | failed: <reason>
       TESTS: pass | fail: <reason> | unchanged
@@ -393,10 +395,14 @@ two changes:
 
 **Decisions on R's result (quick-fix lane):**
 
-- R's message carries no report → **Stop** (unclassifiable failure).
+- R's final message carries no report → **Stop** (unclassifiable
+  failure). The quick-fix policy tells R to repeat the report there,
+  ahead of its result lines.
 - R came back with the report and its question but no result lines →
-  send R the quick-fix policy once via SendMessage, then apply these
-  decisions to its reply.
+  send R the quick-fix policy once via SendMessage, then apply
+  the decisions below (Completeness onward) to its reply, checked
+  against the report from its first message if the reply doesn't
+  repeat it.
 - **Completeness:** every finding number in R's report appears in
   exactly one finding line, and the PUSHED, TESTS and SMOKE lines are
   all there. If not, send R this once via SendMessage:
