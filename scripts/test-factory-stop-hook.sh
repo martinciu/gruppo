@@ -38,7 +38,7 @@ check() {
       if [ "$rc" -eq 0 ] && [ -z "$out" ]; then echo "ok $n allow"
       else echo "FAIL $n: expected allow, got rc=$rc out=$out"; failed=1; fi ;;
     block)
-      if [ "$rc" -eq 0 ] && printf '%s' "$out" \
+      if [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && printf '%s' "$out" \
         | jq -e --arg s "$want" '.decision == "block" and (.reason | startswith("Headless /mc:factory run:")) and (.reason | contains("factory.md")) and (.reason | contains($s)) and ('"$cond"')' >/dev/null 2>&1
       then echo "ok $n block"
       else echo "FAIL $n: expected block, got rc=$rc out=$out"; failed=1; fi ;;
@@ -75,7 +75,7 @@ check 11 block '{background_tasks: [], stop_hook_active: true, last_assistant_me
 
 # Background work blocks even after a final FACTORY: line.
 check 12 block '{background_tasks: [{id: "a1", type: "subagent", status: "running", description: "autopilot: review"}],
-                last_assistant_message: "FACTORY: merge-ready PR #12"}'
+                last_assistant_message: "FACTORY: merge-ready PR #12"}' 'print that whole final message again'
 # …and on a stop_hook_active re-entry.
 check 13 block '{background_tasks: [{id: "b1", type: "shell", status: "running", command: "gh pr checks 12"}],
                 stop_hook_active: true, last_assistant_message: "Waiting."}' 'gh pr checks 12'

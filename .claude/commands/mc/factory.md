@@ -7,7 +7,7 @@ hooks:
         - type: command
           command: |
             jq -c 'if (.background_tasks | type) != "array" then empty
-              elif (.background_tasks | length) > 0 then {decision: "block", reason: ("Headless /mc:factory run: background work is still running: " + ([.background_tasks[] | ((.type // "task") + " " + ((.id // "?") | tostring) + ": " + ((.description // .command // "") | .[0:120]))] | join("; ")) + ". claude -p tears background work down 10 minutes after a turn ends, so do not end this turn (factory.md Override D). Wait inside it: make a foreground Bash call perl -e \"sleep 120\" with timeout 150000, then check whether the result has arrived; repeat until it has, then continue with the next step of autopilot.md. If a running task is not one this run needs, stop it with TaskStop, passing its id from the list above.")}
+              elif (.background_tasks | length) > 0 then {decision: "block", reason: ("Headless /mc:factory run: background work is still running: " + ([.background_tasks[] | ((.type // "task") + " " + ((.id // "?") | tostring) + ": " + ((.description // .command // "") | .[0:120]))] | join("; ")) + ". claude -p tears background work down 10 minutes after a turn ends, so do not end this turn (factory.md Override D). Wait inside it: make a foreground Bash call perl -e \"sleep 120\" with timeout 150000, then check whether the result has arrived; repeat until it has, then continue with the next step of autopilot.md. If your last message already ended the run (a Stop block, or the Step 7 summary, with its FACTORY: line), no listed task is needed: stop each with TaskStop, then print that whole final message again, its FACTORY: line last, because the daemon reads only the final message. If a running task is not one this run needs, stop it with TaskStop, passing its id from the list above.")}
               else ((([(.last_assistant_message // "") | split("\n")[] | select(test("\\S"))] | last) // "") | startswith("FACTORY: ")) as $ok
               | if $ok then empty
                 else {decision: "block", reason: "Headless /mc:factory run: this turn would end without a FACTORY: line as its last line, and no background task is running to wake you. Follow factory.md. If the Step 7 summary is printed, end with the Override B line (FACTORY: merge-ready PR #<N>, or FACTORY: needs-you PR #<N> — <first item under Decide before merge>). If the run is stopped, print the Stop block, then FACTORY: stopped — <step>: <reason>. If a skill or subagent result just returned, continue now with the next step of autopilot.md."}
@@ -62,7 +62,7 @@ from a subagent's result:
        FACTORY: stopped — <step>: <reason>
 
    `<step>` is the step as the Stop line names it (`Step 0` … `Step 6`);
-3. end the turn.
+3. end the turn, once no background task is running (Override D).
 
 The added line comes after the Stop block, never instead of it.
 
@@ -109,6 +109,14 @@ tears background work down 10 minutes after a turn ends: that killed
    between tool calls. If it hasn't, wait again.
 3. Once it has, continue with the next step of `autopilot.md`.
 
+If the block lands after the run has already ended — a Stop block
+(Override A) or the Step 7 summary with its Override B line — no
+running task is needed any more. Stop each with TaskStop, then print
+that whole final message again, its `FACTORY:` line last. The daemon
+reads only the final message, and its merge gate looks for the
+summary's CI wording in it, so a bare `FACTORY:` line can turn a
+merge-ready run into needs-you.
+
 The Stop hook enforces this: it blocks every stop while
 `background_tasks` isn't empty, even after a `FACTORY:` line, and its
 reason lists each running task with its id. A task the run doesn't need
@@ -130,7 +138,8 @@ runs.
 ## HALT
 
 > **The run ends only at a Stop (Override A) or after the `FACTORY:`
-> line (Override B).** Reading `autopilot.md`, every Skill it loads and
+> line (Override B), and only once no background work is running
+> (Override D).** Reading `autopilot.md`, every Skill it loads and
 > every subagent result is a midpoint, the same hazard `autopilot.md`'s
 > HALT box names. A final message whose last line isn't a `FACTORY:`
 > line is a failed run for the daemon.
