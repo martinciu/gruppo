@@ -1,9 +1,9 @@
 #!/bin/sh
-# End-to-end check for #107 (the #452 failure): a headless `claude -p` run
-# tears background work down 10 minutes after the conductor ends its turn,
-# so a resumed subagent still working at that mark is killed and its result
-# never arrives. The Stop hook in factory.md's frontmatter must keep the
-# turn open while background work runs.
+# End-to-end check for #107 (the martinciu/dotfiles#452 failure): a
+# headless `claude -p` run tears background work down 10 minutes after the
+# conductor ends its turn, so a resumed subagent still working at that mark
+# is killed and its result never arrives. The Stop hook in factory.md's
+# frontmatter must keep the turn open while background work runs.
 #
 # Copies the real `hooks` mapping from a factory.md (never a copy of the
 # hook text) into a throwaway command in a mktemp project. The command

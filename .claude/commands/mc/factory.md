@@ -101,7 +101,7 @@ belongs to the daemon's merge gate or to the owner.
 While a subagent (spawned, or resumed with SendMessage) or a background
 shell the run waits on is in flight, don't end the turn. `claude -p`
 tears background work down 10 minutes after a turn ends: that killed
-#452's Phase 5.
+martinciu/dotfiles#452's Phase 5.
 
 1. Wait inside the turn: a foreground Bash call
    `perl -e "sleep 120"` with timeout 150000.
