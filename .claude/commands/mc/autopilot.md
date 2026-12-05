@@ -234,8 +234,7 @@ Dispatch **subagent E** with the Agent tool:
 
 Record E's agent id; on the interactive lane Step 5 resumes it.
 
-E's brief — substitute every `<…>`, and pick the mode paragraph that
-matches `mode`:
+E's brief — substitute every `<…>`:
 
     You are executing a feature plan in a fresh context.
     Working directory: <output of `git rev-parse --show-toplevel`> — run everything there.
@@ -245,7 +244,7 @@ matches `mode`:
     Feature bead: <feature_id, or "none — this repo has no beads">
     You have no other context. Never ask the user — put any question in your final message.
 
-    <mode paragraph>
+    Invoke `/mc:execute` via the Skill tool and follow it. Execution mode: `<mode>` — use it, whatever the plan's own `execution:` says. If it asks for the plan path, it is `<plan_path>`. If the Skill tool can't resolve `/mc:execute`, Read `~/.claude/commands/mc/execute.md` and follow it instead.
 
     Report SMOKE as not-run when a smoke test isn't possible here, and as failed only when it ran, failed, and you couldn't fix it inline. A smoke test that isn't possible is not a STOP: report `SMOKE: not-run: <reason>` with `STOP: none`, and leave the bead and the PR as /mc:execute leaves them. Use STOP for anything else that halted you: a design flaw in the plan, an unrecoverable test failure, or a question you need answered.
     When superpowers:finishing-a-development-branch presents its menu, the owner's answer is "Keep the branch as-is": /mc:execute's own Steps 4–5 transition the bead and open the PR. The base branch is the repo's default branch. Never merge locally and never discard the branch.
@@ -255,19 +254,10 @@ matches `mode`:
     BEAD: awaiting_review | in_progress | n/a
     STOP: none | <reason>
 
-Mode paragraph for an **inline** plan:
-
-    Invoke `/mc:execute` via the Skill tool and follow it. If it asks for the plan path, it is `<plan_path>`. If the Skill tool can't resolve `/mc:execute`, Read `~/.claude/commands/mc/execute.md` and follow it instead.
-
-Mode paragraph for an **SDD** plan:
-
-    Read `~/.claude/commands/mc/execute.md`. Do its Steps 1–2, run `superpowers:subagent-driven-development <plan_path>` in place of its Step 3, then smoke-test as its Step 3 reminders require (fix smoke bugs inline and re-smoke until a pass is clean), then do its Steps 4–5.
-
-On the **quick-fix lane**, `mode` is `inline`; put this paragraph right
-after the mode paragraph:
+On the **quick-fix lane**, `mode` is `inline`; put this paragraph
+right after the `/mc:execute` paragraph:
 
     Quick-fix lane — the owner's rules for this run, which override the skills where they differ:
-    - Skip superpowers:executing-plans' Final Review: don't dispatch its whole-branch reviewer and don't run its fix pass. /mc:review runs next, in a fresh context, as this branch's one review. Write `Final review: skipped — autopilot quick-fix lane; /mc:review follows` to the ledger. Everything after the Final Review still runs: collect the rulings and deferred minors into your final message, delete this plan's workspace, use superpowers:finishing-a-development-branch, then do /mc:execute's Steps 4–5.
     - Run every test command the plan names, as the plan says. Add no other full-suite run: the suite's final run before the PR is the plan's last step when the plan has one, otherwise superpowers:finishing-a-development-branch's Verify Tests. A passing full-suite run after which the working tree didn't change (committing the tree it ran on is not a change) also counts as that skill's Verify Tests and as /mc:execute Step 3's 'tests pass locally' check: don't re-run it.
 
 **Decisions on E's result** — read its four lines, in this order:
@@ -317,7 +307,7 @@ R's brief carries the working directory, the branch, `slug`, the PR
 number and the feature issue number (`Feature issue: #<N>` — the policy
 reply's `Parent:` line needs it), plus this text with `<slug>` filled in:
 
-    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. Return the full report verbatim and end with its question. Apply nothing yet. You have only the plan, the review-note and the diff — that is intentional.
+    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. Return the full report verbatim and end with its question. Apply nothing yet. You have only the plan, the review-note, the diff and the PR body's executor record — that is intentional.
 
 When R returns its report ending with "Which findings should I apply?",
 send R this exact policy reply via SendMessage. It is the owner's
@@ -375,7 +365,7 @@ R's brief carries the same inputs (working directory, branch, `slug`,
 PR number, `Feature issue: #<N>`), then this text with `<slug>` filled
 in:
 
-    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. You have only the plan, the review-note and the diff — that is intentional.
+    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. You have only the plan, the review-note, the diff and the PR body's executor record — that is intentional.
     This PR is on autopilot's quick-fix lane. The owner's rules for this review, which override /mc:review and the project's CLAUDE.md / CLAUDE.local.md where they differ:
     - One reviewer: you. Don't dispatch parallel lens subagents, even when the project's review protocol says to: a quick-fix PR is not a "non-trivial PR" for such a protocol. Load the lens skills that protocol names and that match this diff with the Skill tool yourself, and apply them in your single pass. A lens the protocol names as an agent type (a subagent_type) rather than a skill: Read that agent's definition file (its agents/<name>.md under ~/.claude/plugins/) and apply its instructions in the same single pass — don't dispatch it.
     - Don't run the full test suite while reviewing: E ran it before opening the PR. Targeted tests and mutation checks that confirm a finding are fine.
