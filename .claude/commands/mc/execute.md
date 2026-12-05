@@ -1,11 +1,12 @@
 ---
-description: Resolve the plan for the current branch from beads, transition the feature bead in_progress → awaiting_review, run /superpowers:executing-plans inline, and open the PR
+description: Resolve the plan for the current branch from beads, transition the feature bead in_progress → awaiting_review, run the plan (executing-plans inline or subagent-driven-development) without the executor's own final review, and open the PR
 ---
 
-Phase 2 driver — wraps `/superpowers:executing-plans` with bd-backed plan
-resolution and feature-bead status transitions. Inline-only; for SDD use
-`/superpowers:subagent-driven-development` directly (it doesn't need this
-wrapper since SDD's per-task discipline already gates progress).
+Phase 2 driver — wraps the plan's executor (`superpowers:executing-plans`
+for an inline plan, `superpowers:subagent-driven-development` for an SDD
+plan) with bd-backed plan resolution, feature-bead status transitions and
+the PR-open. It skips the executor's own end-of-plan review: `/mc:review`
+reviews the PR next (see Step 3).
 
 ## Beads integration (optional)
 
@@ -66,19 +67,36 @@ If beads is active:
 Print a one-line ack: `feature $feature_id → in_progress`. If beads is
 inactive, skip silently.
 
-## Step 3 — Run executing-plans inline
+## Step 3 — Run the plan
 
-Invoke the Superpowers skill directly with the resolved plan path:
+Pick the executor. The first of these that answers wins:
 
-    /superpowers:executing-plans <plan_path>
+1. the mode the caller named (autopilot's E brief names one);
+2. the plan's `execution:` frontmatter (`inline` or `sdd`);
+3. the plan's stated execution mode ("Inline —" / "SDD —");
+4. otherwise `inline`: executing-plans can run any plan.
 
-This is **inline-only** — do not branch to SDD here. If the plan is SDD
-flavoured (Phase 1 marked it as such), the user should invoke
-`/superpowers:subagent-driven-development <plan_path>` themselves; this
-command intentionally does not wrap that path because SDD's two-stage
-review carries its own status discipline.
+Invoke it with the resolved plan path:
 
-Follow `superpowers:executing-plans` exactly. Reminders that frequently
+- `inline` → `/superpowers:executing-plans <plan_path>`
+- `sdd` → `/superpowers:subagent-driven-development <plan_path>`
+
+**One review per PR — the owner's rule, which overrides the skill where they differ.**
+Skip the executor's end-of-plan review: don't dispatch its final
+whole-branch reviewer, and don't run what follows it (executing-plans'
+fix pass; subagent-driven-development's fix subagent and re-review).
+`/mc:review` reviews the PR next, in a fresh context, as this branch's
+one review. Write `Final review: skipped — /mc:review follows` to the ledger.
+Everything after the final review still runs: collect every `Ruling:`
+line and every deferred-minor and parked line for your final message,
+delete this plan's workspace, use
+`superpowers:finishing-a-development-branch`, then do Steps 4–5 here.
+Before you delete the workspace, write both lists, already in Step 5's
+format, to `.superpowers/pr-records/<plan-basename>.md` (outside the workspace, so the record survives it and any compaction). Step 5 builds
+the PR body from that file, and `/mc:review` checks the record in place
+of the skipped review. SDD's per-task reviews still run.
+
+Follow the chosen skill exactly otherwise. Reminders that frequently
 get skipped:
 
 - Use `superpowers:verification-before-completion` as the done-gate before
@@ -92,7 +110,7 @@ get skipped:
 
 ## Step 4 — Transition feature bead awaiting_review
 
-> **HALT — do not stop after the executing-plans skill returns.**
+> **HALT — do not stop after the executor skill returns.**
 > Invoking a slash command via the `Skill` tool loads that command's
 > instructions as the active context. When the invoked skill finishes,
 > the assistant frequently treats the whole workflow as done and stops —
@@ -131,6 +149,20 @@ Phase 2 owns the branch and the smoke test, so it owns the PR-open too:
 the PR should exist before any handoff, and only after a clean smoke pass.
 Never open the PR with known smoke failures (see Step 3).
 
+The PR body carries the executor's record from
+`.superpowers/pr-records/<plan-basename>.md` (Step 3), always both sections, with
+`None.` under a heading whose list is empty:
+
+    ## 🧭 Rulings
+    - <each ledger `Ruling:` line, with what it costs if wrong>
+
+    ## 🪶 Deferred minors
+    - <each deferred-minor and parked line>
+
+They stand in for the end-of-plan review Step 3 skipped: `/mc:review`
+checks each ruling and decides whether each deferred minor can wait.
+Delete the record file once the PR is open.
+
 ## Step 6 — Hand off to Phase 3
 
 With the PR open, the only remaining step is the review — in a *fresh
@@ -147,12 +179,12 @@ slug often diverge (e.g., branch `42-fix-auth` for slug
 
 ## Why this command exists
 
-Three reasons:
+Four reasons:
 
 1. **Single command per phase.** Phase 1 = `/mc:brainstorm`, Phase
    3 = `/mc:review`, Phase 4 = `/mc:fix`. Phase 2 used to require the
-   user to remember `/superpowers:executing-plans <slug>` and run the bd
-   transitions manually. This closes the gap.
+   user to remember `/superpowers:executing-plans <slug>` or the SDD
+   equivalent and run the bd transitions manually. This closes the gap.
 2. **Bead transitions stay atomic with execution.** Forgetting to mark
    the feature `in_progress` or `awaiting_review` desynchronises bd from
    reality. The wrapper closes that gap so the bead always reflects
@@ -160,3 +192,9 @@ Three reasons:
 3. **Bd-absent repos still benefit.** The fallback to "ask for plan
    path" keeps the command useful in repos without `.beads/`, so the
    workflow has one consistent entrypoint regardless of bd availability.
+4. **One review per PR.** Both executors end with a whole-branch review
+   of their own, and `/mc:review` reviews the PR again in Phase 3
+   (#109 measured the executor's review at 7–11 min on top of
+   `/mc:review`'s 18–32). The executor's review is skipped here; its
+   one input `/mc:review` lacked — the executor's rulings and deferred
+   minors — reaches it through the PR body.
