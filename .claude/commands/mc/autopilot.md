@@ -98,6 +98,8 @@ reviewer, and the reviewer verifies and pushes its own fixes.
    the issue's labels with `gh issue view <N> --json labels`. The issue
    carries `quick-fix` → `lane` is `quick-fix`. Otherwise, or when the
    lookup fails → `lane` is `interactive`, and Steps 3–7 run in full.
+   The label is current: an issue the owner redirected to a brainstorm
+   lost it in Step 1.
 
    **Determining `mode` on the shortcut:**
    - on the quick-fix lane, `inline`, whatever the plan says;
@@ -156,7 +158,14 @@ owner's first touch is the PR.
    - more than one reasonable change reaches the Expected behaviour.
 
    Continue here with the owner's answer. If the answer is that the issue
-   needs a brainstorm after all, record `lane` as `interactive` and go to
+   needs a brainstorm after all, first remove its `quick-fix` label, so
+   the label stays true for a later re-run's Step 0 shortcut and for the
+   quick-fix factory:
+
+       gh issue edit <N> --remove-label quick-fix
+
+   If that command fails, tell the owner in one line to remove the label
+   by hand, and carry on. Then record `lane` as `interactive` and go to
    the interactive lane.
 3. **Write the spec** to `.superpowers/specs/<slug>.md`, with the slug
    in the same `YYYY-MM-DD-<topic>` form a brainstorm uses, the issue
