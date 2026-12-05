@@ -73,11 +73,15 @@ fi
 
 # Run it the way the daemon does, from the temp project, under an alarm.
 # Drop the variables a parent Claude Code session exports, which the
-# daemon's launchd environment doesn't have.
+# daemon's launchd environment doesn't have, and the two that change the
+# teardown itself (a wait ceiling, or no background tasks at all): with
+# either set, the run would pass without the hook.
 start=$(date +%s)
 (
   cd "$tmp" || exit 1
-  env -u CLAUDECODE -u CLAUDE_PID -u CLAUDE_EFFORT \
+  env -u CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS \
+    -u CLAUDE_CODE_DISABLE_BACKGROUND_TASKS \
+    -u CLAUDECODE -u CLAUDE_PID -u CLAUDE_EFFORT \
     -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_EXECPATH \
     -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CODE_CHILD_SESSION \
     -u CLAUDE_CODE_SESSION_ATTENDED -u CLAUDE_CODE_CHILD_NOTES_DIR \
