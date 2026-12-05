@@ -170,11 +170,32 @@ owner's first touch is the PR.
      size limit below never splits them: every instance stays in scope.
    - **Out of scope** names only work that needs a design decision or
      would add roughly 50 or more lines. Never list another instance of
-     this problem, a small, clear fix next to it, or a limit on the kind
+     this problem, a small, clear fix next to it, a limit on the kind
      of change (such as "comment changes only" when the issue's
-     done-when says so): the review-note's Deferred section is written
+     done-when says so), or a part the issue leaves unchanged on purpose
+     (such as "the interactive lane stays as is"; write that in the spec
+     as a decision): the review-note's Deferred section is written
      from this list, and `/mc:review` defers whatever that section
      names.
+   - **File each Out of scope item** as a follow-up issue right after
+     writing the spec. Nobody sees this spec before the PR, and no later
+     step files these items: `/mc:review` suppresses what the
+     review-note defers, and R files only deferred findings. Follow the
+     rules of R's policy reply (Step 4):
+     - check for duplicates first: `gh issue list --state all --search
+       "<keywords>"`; on a likely duplicate, comment on and link the
+       existing issue instead of filing;
+     - one emoji in the title, emoji-prefixed headings,
+       `Parent: #<feature issue>`, self-contained (no `.superpowers/`
+       paths);
+     - each is a "needs brainstorm" follow-up, never labelled
+       `quick-fix`: its body names the open design question, or why the
+       work is too large for this PR.
+
+     Write the issue number after the item in the spec as `→ #<N>`, so
+     the review-note's Deferred section carries the link. Record each
+     filed or linked issue as a spec-time follow-up for Step 7. An
+     empty Out of scope list files nothing. This adds no gate: never ask the owner whether to file.
 4. Print exactly this line and go on to Step 2 in the same turn:
 
        ✈️ quick-fix — autopilot takes it from here. Next stop: a PR for you to merge.
@@ -218,8 +239,9 @@ No human gates from here on.
    > with item 5 and Step 3.
 5. Record for the later steps: `slug`, `plan_path`, `note_path`,
    `feature_id` (may be empty), `mode` (`inline` or `sdd`), `lane`
-   (`quick-fix` or `interactive`) and the issue number (resolved in
-   Step 0).
+   (`quick-fix` or `interactive`), the issue number (resolved in
+   Step 0) and the spec-time follow-ups (the issues the quick-fix
+   lane's step 3 filed or linked; none on the interactive lane).
 
 ## Step 3 — Execute
 
@@ -615,7 +637,12 @@ What goes under each heading:
   `quick-fix lane — resumed from an existing plan` instead.
 - **✅ Fixed** — the FIXED lines.
 - **📌 Follow-up issues** — the FILED lines with their classification,
-  plus the LINKED lines (duplicates linked instead of filed).
+  plus the LINKED lines (duplicates linked instead of filed). On the
+  quick-fix lane, also the spec-time follow-ups, one line each:
+  `<url> <title> — needs-brainstorm, filed at spec time`, or
+  `<url> <title> — linked at spec time` for a duplicate. A run through
+  the Step 0 plan-exists shortcut takes them from the `→ #<N>` markers
+  in the Out of scope list of `.superpowers/specs/<slug>.md`.
 - **🗑️ Dropped by the reviewer** — the DROPPED lines.
 - **👉 Next** — this line (drop the `bd close` sentence when there is no
   feature bead):
