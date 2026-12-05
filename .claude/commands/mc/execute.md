@@ -163,7 +163,7 @@ The PR body carries the executor's record from
 `None.` under a heading whose list is empty:
 
     ## 🧭 Rulings
-    - <each ledger `Ruling:` line, with what it costs if wrong>
+    - <each ledger `Ruling:` line except parked lines (those go under Deferred minors), with what it costs if wrong>
 
     ## 🪶 Deferred minors
     - <each deferred-minor and parked line>

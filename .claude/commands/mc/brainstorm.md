@@ -176,6 +176,11 @@ Confirm to the user:
    TOML edits" / "SDD — each task is ~150 LOC of TS with branching
    logic").
 
+   If the owner picks the other mode — at writing-plans' Execution
+   Handoff or after this recommendation — rewrite the plan's
+   `execution:` frontmatter to match before printing the command:
+   `/mc:execute` reads the mode from there.
+
 5. **Paste-ready command** for the execution session. Print the exact slash
    command in a fenced code block so it is one-click copyable. Format:
 

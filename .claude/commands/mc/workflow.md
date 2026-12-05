@@ -814,7 +814,7 @@ gruppo issue rather than firefighting at upgrade time.
   diff.
 - **Fresh review-session eyes.** A reviewer who watched the
   brainstorm rationalises the same misses. A reviewer with only the
-  plan + note + diff catches drift.
+  plan + note + diff + the PR body's executor record catches drift.
 - **Two complementary fix streams, routed by session.** Formal review
   catches structural drift the diff makes visible; manual testing
   catches behavioural drift the diff makes invisible. Pre-PR smoke

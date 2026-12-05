@@ -119,7 +119,9 @@ Use the review-focus note's sections as the structure of your review:
 - For each **deferred minor** in the PR body, decide whether it can
   wait. One that shouldn't ship as it is becomes a finding (`[drift]`
   when it departs from the plan or note, otherwise `[lens]`); the rest
-  go under **Clear** as reviewed.
+  go under **Clear** as reviewed. SDD's parked lines are listed here
+  too and can be Critical or Important findings the fix loop
+  overruled: weigh each by its effect, not by the heading.
 - `None.` under a heading means nothing to check, not a missing record.
 - For each line of the plan's `## Review Focus` section (when it has one),
   check it deliberately: clear it or raise it. It lists the failure modes
@@ -141,7 +143,7 @@ importance or confidence at the finding stage — the **Recommendations**
 section below is the filter (that is what its Drop bucket is for). A
 finding that never gets written down can't be triaged.
 
-Produce a single review report with two sections:
+Produce a single review report with three sections:
 
 1. **Findings** — one flat list of every proposed change, numbered globally
    starting at 1 and never restarting. The number is the only handle used
@@ -168,9 +170,11 @@ Produce a single review report with two sections:
    but the numbers are global and unique across the whole list. Example:
    `1. 🔴 [drift] ...`, `2. 🔴 [lens] ...`, `3. 🟡 [drift] ...`,
    `4. 🟢 [drift] ...`.
-2. **Clear** — short summary of what the note told you to verify that *did*
-   land correctly. Useful so a follow-up reviewer (you or me) can skip those.
-   Not numbered.
+2. **Clear** — short summary of what the note, the plan's Review Focus and
+   the PR body's executor record told you to verify that *did* land
+   correctly (including rulings that hold, deferred minors that can wait,
+   and `PR body carries no executor record`). Useful so a follow-up
+   reviewer (you or me) can skip those. Not numbered.
 3. **Recommendations** — your judgment call on what to do with the findings.
    Reference findings by number only (never re-cite file:line here). Cover:
    - **Apply to satisfy intent** — the minimum subset of findings that must
