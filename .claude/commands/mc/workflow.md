@@ -489,7 +489,9 @@ than one reasonable fix, it stops with one question. The spec covers
 every place the problem occurs, not only the cited one, and its
 out-of-scope list names only design questions and large changes, so
 the review doesn't turn the same defect in a sibling file into another
-follow-up.
+follow-up. Nobody sees that spec before the PR, so the conductor files
+each out-of-scope item as a "needs brainstorm" follow-up right after
+writing it (see Follow-up issues).
 
 **Quick-fix run.** The rest of a quick-fix run is lighter too (#108):
 
@@ -535,6 +537,14 @@ The `quick-fix` label is created where it's missing; an existing one is
 used as it is. A duplicate check (`gh issue list --state all --search
 "<keywords>"`) runs before filing — a likely duplicate gets a comment
 and a link instead of a new issue.
+
+On the quick-fix lane the conductor files one more kind, before any
+code is written: each item of its spec's out-of-scope list, as a
+"needs brainstorm" follow-up with the same duplicate check and style.
+Nobody approves that spec, and the review suppresses what it defers,
+so nothing later would file them. The issue number goes next to the
+item in the spec (`→ #<N>`), and the final summary lists these issues
+as filed at spec time.
 
 ### One review round
 
