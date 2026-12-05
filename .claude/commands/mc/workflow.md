@@ -462,10 +462,10 @@ of `/mc:brainstorm`. Tracked in martinciu/dotfiles#425.
 | Manual step today | What `/mc:autopilot` does |
 |---|---|
 | Session A: `/mc:brainstorm` | The same steps, in the autopilot session, which is the conductor |
-| Approve the plan; pick inline or SDD | Skipped. The conductor picks per the CLAUDE.md rule. Spec approval was the last gate |
+| Approve the plan; pick inline or SDD | Skipped. The conductor picks per the CLAUDE.md rule (quick-fix lane: always inline). Spec approval was the last gate |
 | Open session B, paste `/mc:execute` | A fresh subagent **E** runs `/mc:execute` (or SDD — see Phase 2) |
 | Open a fresh session C, paste `/mc:review` | A fresh subagent **R** runs `/mc:review` |
-| Reply "accept recommendations" to the review | The conductor sends R the same reply, via SendMessage |
+| Reply "accept recommendations" to the review | The conductor sends R the same reply, via SendMessage (quick-fix lane: in R's brief instead — see Quick-fix run) |
 | C runs `/mc:fix` per approved finding | R does it, exactly as session C does today |
 | Answer `/mc:fix`'s "file an issue?" | The conductor answers "yes", accepting the recommendation. R files it as a follow-up issue (see Follow-up issues) |
 | Resume B to verify and push | The conductor resumes E via SendMessage (quick-fix lane: R does it — see Quick-fix run) |
@@ -498,7 +498,8 @@ follow-up.
 - E skips `executing-plans`' own Final Review, because `/mc:review`
   follows as the branch's one review;
 - R reviews alone: no parallel lens subagents, even where the project's
-  review protocol asks for them; it loads the lens skills itself;
+  review protocol asks for them; it applies the lens skills (and agent
+  lenses' instructions) itself;
 - R doesn't re-run the full suite before its fixes, gets the fix policy
   in its brief instead of a SendMessage round-trip, and after its fixes
   runs the suite and smoke test and pushes — Phase 5 is skipped;

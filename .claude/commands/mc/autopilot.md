@@ -268,7 +268,7 @@ after the mode paragraph:
 
     Quick-fix lane — the owner's rules for this run, which override the skills where they differ:
     - Skip superpowers:executing-plans' Final Review: don't dispatch its whole-branch reviewer and don't run its fix pass. /mc:review runs next, in a fresh context, as this branch's one review. Write `Final review: skipped — autopilot quick-fix lane; /mc:review follows` to the ledger. Everything after the Final Review still runs: collect the rulings and deferred minors into your final message, delete this plan's workspace, use superpowers:finishing-a-development-branch, then do /mc:execute's Steps 4–5.
-    - Run the test commands where the plan names them. Run the full test suite exactly once before the PR: as the plan's last step when the plan has one, otherwise as superpowers:finishing-a-development-branch's Verify Tests. A passing full-suite run with no commit after it also counts as that skill's Verify Tests and as /mc:execute's test check: don't re-run it.
+    - Run every test command the plan names, as the plan says. Add no other full-suite run: the suite's final run before the PR is the plan's last step when the plan has one, otherwise superpowers:finishing-a-development-branch's Verify Tests. A passing full-suite run after which the working tree didn't change (committing the tree it ran on is not a change) also counts as that skill's Verify Tests and as /mc:execute Step 3's 'tests pass locally' check: don't re-run it.
 
 **Decisions on E's result** — read its four lines, in this order:
 
@@ -367,13 +367,17 @@ Step 5's tests and smoke test.
 
 ### R on the quick-fix lane
 
+Before dispatching R, record the PR's head commit
+(`gh pr view <N> --json headRefOid -q .headRefOid`); the decisions
+below compare R's `PUSHED` line with it.
+
 R's brief carries the same inputs (working directory, branch, `slug`,
 PR number, `Feature issue: #<N>`), then this text with `<slug>` filled
 in:
 
     Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. You have only the plan, the review-note and the diff — that is intentional.
     This PR is on autopilot's quick-fix lane. The owner's rules for this review, which override /mc:review and the project's CLAUDE.md / CLAUDE.local.md where they differ:
-    - One reviewer: you. Don't dispatch parallel lens subagents, even when the project's review protocol says to: a quick-fix PR is not a "non-trivial PR" for such a protocol. Load the lens skills that protocol names and that match this diff with the Skill tool yourself, and apply them in your single pass.
+    - One reviewer: you. Don't dispatch parallel lens subagents, even when the project's review protocol says to: a quick-fix PR is not a "non-trivial PR" for such a protocol. Load the lens skills that protocol names and that match this diff with the Skill tool yourself, and apply them in your single pass. A lens the protocol names as an agent type (a subagent_type) rather than a skill: Read that agent's definition file (its agents/<name>.md under ~/.claude/plugins/) and apply its instructions in the same single pass — don't dispatch it.
     - Don't run the full test suite while reviewing: E ran it before opening the PR. Targeted tests and mutation checks that confirm a finding are fine.
     - Write the full report as /mc:review prescribes. Its closing question "Which findings should I apply?" is a midpoint, not the end of your turn: the owner's answer follows. Apply it and continue in the same turn.
 
@@ -410,10 +414,34 @@ two changes:
       Continue: finish the remaining findings under the owner's rules above (any "file an issue?" is answered yes), then end with the result lines — one per finding in your report — and the PUSHED, TESTS and SMOKE lines.
 
   Still incomplete after that → **Stop** (unclassifiable failure).
+  Check R's reply to this nudge from Completeness onward, against the
+  report from R's earlier message if the reply doesn't repeat it.
+- **`unchanged` check:** `PUSHED` names a sha other than the PR head
+  you recorded before dispatching R (so R committed), while TESTS or
+  SMOKE says `unchanged` → send R this once via SendMessage:
+
+      You committed fixes, so `unchanged` doesn't apply: run the full test suite and the smoke test as the owner's rules say, push, and end with the PUSHED, TESTS and SMOKE lines.
+
+  Check its reply from this bullet onward. Still `unchanged` with a
+  moved head → **Stop** (unclassifiable failure).
 - **Stop** on any `UNFIXABLE: 🔴`, `PUSHED: failed`, `TESTS: fail` or
   `SMOKE: failed`. These are Step 5's Stops, raised here as Step 4.
+- **Resuming after a `PUSHED: failed`, `TESTS: fail` or `SMOKE: failed`
+  Stop:** don't dispatch R again (that would be a second review round)
+  and don't resume E. Send R the owner's answer via SendMessage,
+  followed by:
+
+      Then re-run the full test suite and the smoke test, push, and end with the PUSHED, TESTS and SMOKE lines.
+
+  If SendMessage can't reach R, spawn a fresh agent as Step 5's
+  fallback does (`subagent_type: general-purpose`, `effort: xhigh`,
+  description `autopilot: verify`), briefed with Step 5's Phase 5
+  message, the owner's answer, the working directory, the branch and
+  `plan_path`. Apply the decisions from the `unchanged` check onward to
+  the reply.
 - `SMOKE: not-run` → record the reason as the smoke gap, if none is
-  recorded yet. `unchanged` counts as a pass.
+  recorded yet. An `unchanged` that passed the check above counts as a
+  pass.
 - Otherwise → **Step 6**. Step 5 doesn't run on this lane.
 
 ## Step 5 — Verify and push
@@ -544,7 +572,9 @@ A Stop pauses the run until the owner answers. Print:
     <one question>
 
 Then end the turn. No notifications of any kind. When the owner answers,
-continue from the stopped step.
+continue from the stopped step. (A quick-fix Step 4 Stop raised from
+R's `PUSHED`, `TESTS` or `SMOKE` line resumes as
+[R on the quick-fix lane](#r-on-the-quick-fix-lane) says.)
 
 Stop conditions:
 
@@ -579,9 +609,10 @@ What goes under each heading:
   `Smoke test not run: <reason>` if a smoke gap was recorded; every 🔴
   among the FILED, LINKED and DROPPED lines; every UNFIXABLE line.
 - **🔗 PR** — the link, plus `CI green`, `no CI configured` or
-  `no CI for this PR — <reason>`. On the
-  quick-fix lane, add `quick-fix lane — spec written from the issue, no
-  brainstorm`.
+  `no CI for this PR — <reason>`. On the quick-fix lane, add
+  `quick-fix lane — spec written from the issue, no brainstorm`; on a
+  run that entered through the Step 0 plan-exists shortcut, add
+  `quick-fix lane — resumed from an existing plan` instead.
 - **✅ Fixed** — the FIXED lines.
 - **📌 Follow-up issues** — the FILED lines with their classification,
   plus the LINKED lines (duplicates linked instead of filed).
