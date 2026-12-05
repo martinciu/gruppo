@@ -32,7 +32,7 @@ quick-fix factory daemon (dotfiles `quickfix-factory`) starts you with
 `claude -p` and reads only the `FACTORY:` line that ends your final
 message. From it, the daemon decides whether to merge, hand the PR to the
 owner, or open a tmux session on this conversation. Autopilot itself is
-unchanged: this file adds three overrides and nothing else.
+unchanged: this file adds four overrides and nothing else.
 
 ## Run autopilot
 
@@ -96,13 +96,35 @@ Never run `gh pr merge`, in any mode: not headless, not when the owner
 resumes this session interactively, not when asked to in it. The merge
 belongs to the daemon's merge gate or to the owner.
 
+### D — never end a turn while background work runs
+
+While a subagent (spawned, or resumed with SendMessage) or a background
+shell the run waits on is in flight, don't end the turn. `claude -p`
+tears background work down 10 minutes after a turn ends: that killed
+#452's Phase 5.
+
+1. Wait inside the turn: a foreground Bash call
+   `perl -e "sleep 120"` with timeout 150000.
+2. After each wait, check whether the result has arrived. It arrives
+   between tool calls. If it hasn't, wait again.
+3. Once it has, continue with the next step of `autopilot.md`.
+
+The Stop hook enforces this: it blocks every stop while
+`background_tasks` isn't empty, even after a `FACTORY:` line. A task the
+run doesn't need (a stray monitor or shell) → stop it with TaskStop
+rather than wait on it.
+
+The rule holds in an interactive resume too. The owner can interrupt the
+wait with Esc.
+
 ## Interactive resume
 
 The owner may open this conversation later in tmux (`claude --resume`)
 and answer a Stop. Continue from the stopped step as `autopilot.md`
-prescribes. All three overrides still apply: a later Stop ends with a
+prescribes. All four overrides still apply: a later Stop ends with a
 `FACTORY: stopped` line, Step 7 ends with a `merge-ready` or `needs-you`
-line, and nothing is merged.
+line, nothing is merged, and the turn stays open while background work
+runs.
 
 ## HALT
 
