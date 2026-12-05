@@ -195,8 +195,8 @@ owner's first touch is the PR.
      Write the issue number after the item in the spec as `→ #<N>`, so
      the review-note's Deferred section carries the link; for a
      duplicate, write `→ #<N> (linked)`. Record each filed or linked
-     issue as a spec-time follow-up for Step 7. An empty Out of scope
-     list files nothing. This adds no gate: never ask the owner whether to file.
+     issue as a spec-time follow-up for Step 7. An
+     empty Out of scope list files nothing. This adds no gate: never ask the owner whether to file.
 4. Print exactly this line and go on to Step 2 in the same turn:
 
        ✈️ quick-fix — autopilot takes it from here. Next stop: a PR for you to merge.
