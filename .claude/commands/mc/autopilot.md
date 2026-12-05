@@ -172,11 +172,11 @@ owner's first touch is the PR.
      would add roughly 50 or more lines. Never list another instance of
      this problem, a small, clear fix next to it, a limit on the kind
      of change (such as "comment changes only" when the issue's
-     done-when says so), or a part the issue leaves unchanged on purpose
-     (such as "the interactive lane stays as is"; write that in the spec
-     as a decision): the review-note's Deferred section is written
-     from this list, and `/mc:review` defers whatever that section
-     names.
+     done-when says so), or a part the issue leaves unchanged on purpose,
+     with no later work wanted (such as "the interactive lane stays as
+     is"; write that in the spec as a decision): the review-note's
+     Deferred section is written from this list, and `/mc:review`
+     defers whatever that section names.
    - **File each Out of scope item** as a follow-up issue right after
      writing the spec. Nobody sees this spec before the PR, and no later
      step files these items: `/mc:review` suppresses what the
@@ -193,9 +193,10 @@ owner's first touch is the PR.
        work is too large for this PR.
 
      Write the issue number after the item in the spec as `→ #<N>`, so
-     the review-note's Deferred section carries the link. Record each
-     filed or linked issue as a spec-time follow-up for Step 7. An
-     empty Out of scope list files nothing. This adds no gate: never ask the owner whether to file.
+     the review-note's Deferred section carries the link; for a
+     duplicate, write `→ #<N> (linked)`. Record each filed or linked
+     issue as a spec-time follow-up for Step 7. An empty Out of scope
+     list files nothing. This adds no gate: never ask the owner whether to file.
 4. Print exactly this line and go on to Step 2 in the same turn:
 
        ✈️ quick-fix — autopilot takes it from here. Next stop: a PR for you to merge.
@@ -642,7 +643,9 @@ What goes under each heading:
   `<url> <title> — needs-brainstorm, filed at spec time`, or
   `<url> <title> — linked at spec time` for a duplicate. A run through
   the Step 0 plan-exists shortcut takes them from the `→ #<N>` markers
-  in the Out of scope list of `.superpowers/specs/<slug>.md`.
+  in the Out of scope list of `.superpowers/specs/<slug>.md`: a
+  `(linked)` after the marker means a duplicate, and
+  `gh issue view <N> --json url,title` gives the url and title.
 - **🗑️ Dropped by the reviewer** — the DROPPED lines.
 - **👉 Next** — this line (drop the `bd close` sentence when there is no
   feature bead):
