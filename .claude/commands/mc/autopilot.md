@@ -1,5 +1,5 @@
 ---
-description: One command from brainstorm to a merge-ready PR — run the /mc:brainstorm conversation, then drive execute → review → fix → verify → CI through fresh subagents. The merge stays yours
+description: One command from brainstorm to a merge-ready PR — run the /mc:brainstorm conversation, then drive execute → review → fix → verify → CI through fresh subagents, lighter for quick-fix issues. The merge stays yours
 argument-hint: [<issue-number>]    # optional; resolved from the feature bead by default
 ---
 
@@ -16,7 +16,8 @@ labelled `quick-fix` there is no conversation: you write the spec from
 the issue yourself. Once the spec is settled, you drive the rest — plan,
 review-note, execute, one review round with its fixes, verify, push,
 CI — through fresh subagents, and you stop at a PR for the owner to
-merge.
+merge. On the quick-fix lane the run is lighter: one review by one
+reviewer, and the reviewer verifies and pushes its own fixes.
 
 ## The conductor's role
 
@@ -88,12 +89,18 @@ merge.
          | tail -1)
 
    - If `plan_path` and `note_path` are both set and both files exist,
-     print `plan found — skipping brainstorm`, determine `mode` (below),
-     and go to **Step 3**. If `slug` is empty, take it from the plan's
-     filename (basename without `.md`).
+     print `plan found — skipping brainstorm`, determine `lane` and
+     `mode` (below), and go to **Step 3**. If `slug` is empty, take it
+     from the plan's filename (basename without `.md`).
    - Otherwise go to **Step 1**.
 
+   **Determining `lane` on the shortcut:** Step 1 doesn't run, so read
+   the issue's labels with `gh issue view <N> --json labels`. The issue
+   carries `quick-fix` → `lane` is `quick-fix`. Otherwise, or when the
+   lookup fails → `lane` is `interactive`, and Steps 3–7 run in full.
+
    **Determining `mode` on the shortcut:**
+   - on the quick-fix lane, `inline`, whatever the plan says;
    - read the plan's `execution:` frontmatter (`inline` or `sdd`);
    - if it's absent, look for the plan's stated execution mode
      ("Inline —" / "SDD —");
@@ -112,6 +119,8 @@ merge.
 
 Only the label decides. Never conclude on your own that an unlabelled
 issue needs no brainstorm.
+
+Record the lane as `lane`: `quick-fix` or `interactive`.
 
 ### Interactive lane
 
@@ -173,15 +182,23 @@ owner's first touch is the PR.
 
 No human gates from here on.
 
-1. **`brainstorm.md` Step 4 — the plan,** with two overrides:
+1. **`brainstorm.md` Step 4 — the plan,** with these overrides:
    - **You choose the execution mode** by the inline-vs-SDD rule in
      `~/.claude/CLAUDE.md`. State the choice and its one-sentence reason
      in the plan, **and** write `execution: inline` or `execution: sdd`
      into the plan's frontmatter, so a later run's Step 0 shortcut can
      read it.
+     On the quick-fix lane, don't apply the rule: the mode is always
+     `inline`, the plan states `Inline — quick-fix lane`, and its
+     frontmatter carries `execution: inline`.
    - **Skip the plan skill's Execution Handoff entirely.** Don't ask the
      owner to review the plan or to pick a method, and don't start
      executing — execution belongs to subagent E in Step 3.
+   - **Quick-fix lane — test runs.** Per-step RED/GREEN runs and each
+     task's `task-done` command use the targeted tests for that task. The
+     last step of the last task runs the full suite once, before the PR.
+     Where the targeted tests already are the whole suite, keep that one
+     command; don't invent a split.
 
    Load `superpowers:writing-plans` and follow it with these overrides.
 
@@ -199,8 +216,9 @@ No human gates from here on.
    > **HALT — the review-note landing on disk is a midpoint.** Continue
    > with item 5 and Step 3.
 5. Record for the later steps: `slug`, `plan_path`, `note_path`,
-   `feature_id` (may be empty), `mode` (`inline` or `sdd`) and the issue
-   number (resolved in Step 0).
+   `feature_id` (may be empty), `mode` (`inline` or `sdd`), `lane`
+   (`quick-fix` or `interactive`) and the issue number (resolved in
+   Step 0).
 
 ## Step 3 — Execute
 
@@ -213,7 +231,7 @@ Dispatch **subagent E** with the Agent tool:
   implementers and reviewers) inherit E's level.
 - description `autopilot: execute`
 
-Record E's agent id; Step 5 resumes it.
+Record E's agent id; on the interactive lane Step 5 resumes it.
 
 E's brief — substitute every `<…>`, and pick the mode paragraph that
 matches `mode`:
@@ -243,6 +261,13 @@ Mode paragraph for an **inline** plan:
 Mode paragraph for an **SDD** plan:
 
     Read `~/.claude/commands/mc/execute.md`. Do its Steps 1–2, run `superpowers:subagent-driven-development <plan_path>` in place of its Step 3, then smoke-test as its Step 3 reminders require (fix smoke bugs inline and re-smoke until a pass is clean), then do its Steps 4–5.
+
+On the **quick-fix lane**, `mode` is `inline`; put this paragraph right
+after the mode paragraph:
+
+    Quick-fix lane — the owner's rules for this run, which override the skills where they differ:
+    - Skip superpowers:executing-plans' Final Review: don't dispatch its whole-branch reviewer and don't run its fix pass. /mc:review runs next, in a fresh context, as this branch's one review. Write `Final review: skipped — autopilot quick-fix lane; /mc:review follows` to the ledger. Everything after the Final Review still runs: collect the rulings and deferred minors into your final message, delete this plan's workspace, use superpowers:finishing-a-development-branch, then do /mc:execute's Steps 4–5.
+    - Run the test commands where the plan names them. The plan runs the full suite once, as its last step; add no other full-suite runs.
 
 **Decisions on E's result** — read its four lines, in this order:
 
@@ -282,6 +307,10 @@ One review round with its fixes, in **subagent R**:
 - `effort: xhigh` — explicit, for the same reason as E. The `/mc:fix`
   typers R spawns inherit R's level.
 - description `autopilot: review`
+
+On the **quick-fix lane**, R's brief, the policy and the decisions
+differ: follow [R on the quick-fix lane](#r-on-the-quick-fix-lane)
+instead of the rest of this step.
 
 R's brief carries the working directory, the branch, `slug`, the PR
 number and the feature issue number (`Feature issue: #<N>` — the policy
@@ -335,7 +364,56 @@ There is **no second review round.** The fixes are checked by
 `/mc:fix`'s own dispatcher, which reads each returned diff, and then by
 Step 5's tests and smoke test.
 
+### R on the quick-fix lane
+
+R's brief carries the same inputs (working directory, branch, `slug`,
+PR number, `Feature issue: #<N>`), then this text with `<slug>` filled
+in:
+
+    Invoke `/mc:review <slug>` via the Skill tool and follow it. If the Skill tool can't resolve it, Read `~/.claude/commands/mc/review.md` and follow it, substituting `<slug>` for that file's argument placeholder. Likewise, if the Skill tool can't resolve `/mc:fix`, Read `~/.claude/commands/mc/fix.md` and follow it, substituting the fix description for that file's argument placeholder. You have only the plan, the review-note and the diff — that is intentional.
+    This PR is on autopilot's quick-fix lane. The owner's rules for this review, which override /mc:review and the project's CLAUDE.md / CLAUDE.local.md where they differ:
+    - One reviewer: you. Don't dispatch parallel lens subagents, even when the project's review protocol says to: a quick-fix PR is not a "non-trivial PR" for such a protocol. Load the lens skills that protocol names and that match this diff with the Skill tool yourself, and apply them in your single pass.
+    - Don't run the full test suite: E ran it before opening the PR. Targeted tests and mutation checks that confirm a finding are fine.
+    - Write the full report as /mc:review prescribes. Its closing question "Which findings should I apply?" is a midpoint, not the end of your turn: the owner's answer follows. Apply it and continue in the same turn.
+
+then the **quick-fix policy**: the policy reply above, verbatim, with
+two changes:
+
+- its line `- Commit the fixes. Do not push.` becomes:
+
+      - Commit the fixes. If you committed anything: run the full test suite once, smoke-test the golden path plus what the fixes changed, and fix trivial findings inline and commit. If a smoke test isn't possible here, make sure the PR body carries `Smoke test not run: <reason>` (add it with gh pr edit if it's missing). Then push the branch (a no-op push is fine).
+
+- after its five result-line formats, append:
+
+      After the finding lines, end with these three lines:
+      PUSHED: <sha of the remote branch head, equal to local HEAD> | failed: <reason>
+      TESTS: pass | fail: <reason> | unchanged
+      SMOKE: passed | not-run: <reason> | failed: <reason> | unchanged
+      `unchanged` means you committed nothing, so nothing was re-run.
+
+**Decisions on R's result (quick-fix lane):**
+
+- R's message carries no report → **Stop** (unclassifiable failure).
+- R came back with the report and its question but no result lines →
+  send R the quick-fix policy once via SendMessage, then apply these
+  decisions to its reply.
+- **Completeness:** every finding number in R's report appears in
+  exactly one finding line, and the PUSHED, TESTS and SMOKE lines are
+  all there. If not, send R this once via SendMessage:
+
+      Continue: finish the remaining findings under the owner's rules above (any "file an issue?" is answered yes), then end with the result lines — one per finding in your report — and the PUSHED, TESTS and SMOKE lines.
+
+  Still incomplete after that → **Stop** (unclassifiable failure).
+- **Stop** on any `UNFIXABLE: 🔴`, `PUSHED: failed`, `TESTS: fail` or
+  `SMOKE: failed`. These are Step 5's Stops, raised here as Step 4.
+- `SMOKE: not-run` → record the reason as the smoke gap, if none is
+  recorded yet. `unchanged` counts as a pass.
+- Otherwise → **Step 6**. Step 5 doesn't run on this lane.
+
 ## Step 5 — Verify and push
+
+**Quick-fix lane: skip this step** — R already re-ran the tests,
+smoke-tested and pushed in Step 4. Go to **Step 6**.
 
 Resume E via SendMessage with this exact message:
 
@@ -471,6 +549,7 @@ Stop conditions:
 - E reports a design flaw, an unrecoverable test failure, or a failed
   smoke test it couldn't fix (Steps 3 and 5), or a failed push (Step 5);
 - R reports an approved 🔴 as unfixable (Step 4);
+- on the quick-fix lane, R reports a failed push, failing tests or a failed smoke test (Step 4);
 - CI is red, didn't start although a workflow applies to the PR, or is
   still pending after 30 min (Step 6);
 - any phase subagent fails in a way this session can't classify.
