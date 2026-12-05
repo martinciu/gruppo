@@ -462,13 +462,13 @@ of `/mc:brainstorm`. Tracked in martinciu/dotfiles#425.
 | Manual step today | What `/mc:autopilot` does |
 |---|---|
 | Session A: `/mc:brainstorm` | The same steps, in the autopilot session, which is the conductor |
-| Approve the plan; pick inline or SDD | Skipped. The conductor picks per the CLAUDE.md rule. Spec approval was the last gate |
+| Approve the plan; pick inline or SDD | Skipped. The conductor picks per the CLAUDE.md rule (quick-fix lane: always inline). Spec approval was the last gate |
 | Open session B, paste `/mc:execute` | A fresh subagent **E** runs `/mc:execute` (or SDD — see Phase 2) |
 | Open a fresh session C, paste `/mc:review` | A fresh subagent **R** runs `/mc:review` |
-| Reply "accept recommendations" to the review | The conductor sends R the same reply, via SendMessage |
+| Reply "accept recommendations" to the review | The conductor sends R the same reply, via SendMessage (quick-fix lane: in R's brief instead — see Quick-fix run) |
 | C runs `/mc:fix` per approved finding | R does it, exactly as session C does today |
 | Answer `/mc:fix`'s "file an issue?" | The conductor answers "yes", accepting the recommendation. R files it as a follow-up issue (see Follow-up issues) |
-| Resume B to verify and push | The conductor resumes E via SendMessage |
+| Resume B to verify and push | The conductor resumes E via SendMessage (quick-fix lane: R does it — see Quick-fix run) |
 | Watch CI | The conductor waits on `gh pr checks` |
 | Merge | **The owner** |
 
@@ -490,6 +490,20 @@ every place the problem occurs, not only the cited one, and its
 out-of-scope list names only design questions and large changes, so
 the review doesn't turn the same defect in a sibling file into another
 follow-up.
+
+**Quick-fix run.** The rest of a quick-fix run is lighter too (#108):
+
+- the plan is always inline, and the full test suite runs once before
+  the PR — every other test run is the task's targeted tests;
+- E skips `executing-plans`' own Final Review, because `/mc:review`
+  follows as the branch's one review;
+- R reviews alone: no parallel lens subagents, even where the project's
+  review protocol asks for them; it applies the lens skills (and agent
+  lenses' instructions) itself;
+- R doesn't re-run the full suite before its fixes, gets the fix policy
+  in its brief instead of a SendMessage round-trip, and after its fixes
+  runs the suite and smoke test and pushes — Phase 5 is skipped;
+- a quick-fix that turns out bigger than its sketch stays on this lane.
 
 ### Fix policy
 
@@ -527,6 +541,8 @@ and a link instead of a new issue.
 There is exactly **one review round**, as in the manual flow. Its fixes
 are checked by `/mc:fix`'s dispatcher and by Phase 5's tests and smoke
 test, not by a second review.
+On the quick-fix lane the round has one reviewer, and R re-runs the
+tests and smoke test after its own fixes (see Quick-fix run).
 
 ### Smoke rule
 
@@ -554,6 +570,7 @@ step. It stops when:
   numbers don't count);
 - E reports a design flaw, an unrecoverable test failure, a failed
   smoke test it couldn't fix, or a failed push;
+- on the quick-fix lane, R reports failing tests, a failed smoke test or a failed push;
 - R reports an approved 🔴 as unfixable;
 - CI is red, didn't start, or is still pending after 30 min;
 - any phase subagent fails in a way the conductor can't classify.
