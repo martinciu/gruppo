@@ -60,7 +60,7 @@ Without beads, or `$feature_id` is empty: use `$ARGUMENTS`. If
 `$ARGUMENTS` is also empty, stop and ask the user for a slug. Do not
 fall back silently.
 
-Read three inputs in order:
+Read four inputs in order:
 
 1. `$plan_path` (or `.superpowers/plans/$slug.md`) — the plan.
 2. `$note_path` (or `.superpowers/review-notes/$slug.md`) — the
@@ -69,9 +69,18 @@ Read three inputs in order:
 3. The PR diff. If a PR is open for the current branch, use `gh pr view
    --json number,title,headRefName,body` to locate it and `gh pr diff
    <number>` for the diff; if not, ask which PR number to review.
+4. The PR body's `## 🧭 Rulings` and `## 🪶 Deferred minors` sections
+   (from the same `gh pr view … body`) — the executor's record: where it
+   departed from the plan, and the minors its own reviews left
+   deferred. `/mc:execute` writes them in place of the executor's
+   end-of-plan review, which it skips because this review follows.
 
-If any of the three inputs is missing, stop and tell the user which one
-— don't proceed on partial context.
+If any of the first three inputs is missing, stop and tell the user which
+one — don't proceed on partial context. A PR body without the two
+sections (a PR opened by hand, or before `/mc:execute` wrote them),
+or with `Record missing — …` under them, is not
+a stop: write `PR body carries no executor record` under **Clear** and
+review the rest.
 
 ## Pin PR number to the feature bead (optional)
 
@@ -104,6 +113,20 @@ Use the review-focus note's sections as the structure of your review:
 - For each **deferred item**, suppress yourself — do not flag as missing.
 - For each **risk to probe**, look harder than usual and either clear it or
   raise it as a question.
+- For each **ruling** in the PR body, check that the call holds against
+  the plan and the review-note. A ruling that doesn't hold is a
+  `[drift]` finding; one that holds goes under **Clear**.
+- For each **deferred minor** in the PR body, decide whether it can
+  wait. One that shouldn't ship as it is becomes a finding (`[drift]`
+  when it departs from the plan or note, otherwise `[lens]`); the rest
+  go under **Clear** as reviewed. SDD's parked lines are listed here
+  too and can be Critical or Important findings the fix loop
+  overruled: weigh each by its effect, not by the heading.
+- `None.` under a heading means nothing to check, not a missing record.
+- For each line of the plan's `## Review Focus` section (when it has one),
+  check it deliberately: clear it or raise it. It lists the failure modes
+  the plan's tests don't exercise; the executor's end-of-plan review,
+  which `/mc:execute` skips, used to check it.
 
 Beyond the note, apply this project's standing review protocol if one exists.
 Check `CLAUDE.md` and `CLAUDE.local.md` (in the project root) for instructions
@@ -120,7 +143,7 @@ importance or confidence at the finding stage — the **Recommendations**
 section below is the filter (that is what its Drop bucket is for). A
 finding that never gets written down can't be triaged.
 
-Produce a single review report with two sections:
+Produce a single review report with three sections:
 
 1. **Findings** — one flat list of every proposed change, numbered globally
    starting at 1 and never restarting. The number is the only handle used
@@ -129,7 +152,8 @@ Produce a single review report with two sections:
      not as a sort key or numbering axis,
    - an origin tag — `[drift]` for divergences from the plan or
      review-focus note, `[lens]` for output from project-specific reviewers
-     (if the project has a review protocol per above) — also metadata only,
+     (if the project has a review protocol per above) or a deferred minor
+     from the PR body that you raise — also metadata only,
    - a file:line citation.
 
    **One pattern, one finding.** When what you found is one instance of a
@@ -146,9 +170,11 @@ Produce a single review report with two sections:
    but the numbers are global and unique across the whole list. Example:
    `1. 🔴 [drift] ...`, `2. 🔴 [lens] ...`, `3. 🟡 [drift] ...`,
    `4. 🟢 [drift] ...`.
-2. **Clear** — short summary of what the note told you to verify that *did*
-   land correctly. Useful so a follow-up reviewer (you or me) can skip those.
-   Not numbered.
+2. **Clear** — short summary of what the note, the plan's Review Focus and
+   the PR body's executor record told you to verify that *did* land
+   correctly (including rulings that hold, deferred minors that can wait,
+   and `PR body carries no executor record`). Useful so a follow-up
+   reviewer (you or me) can skip those. Not numbered.
 3. **Recommendations** — your judgment call on what to do with the findings.
    Reference findings by number only (never re-cite file:line here). Cover:
    - **Apply to satisfy intent** — the minimum subset of findings that must

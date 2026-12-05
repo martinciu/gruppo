@@ -36,7 +36,7 @@ labels.
 | Phase           | Session | Model  | Effort         | Driver                                       |
 |-----------------|---------|--------|----------------|----------------------------------------------|
 | 1. Brainstorm + plan      | A         | default              | `xhigh` (+ `ultrathink` on key turns) | `/mc:brainstorm <N>`                   |
-| 2. Execute + smoke test   | B (fresh) | default              | `xhigh`                              | `/mc:execute` (or `/superpowers:subagent-driven-development` for SDD plans) |
+| 2. Execute + smoke test   | B (fresh) | default              | `xhigh`                              | `/mc:execute` (inline or SDD — the plan says which) |
 | 3. PR review              | C (fresh) | default              | `xhigh` (+ `ultrathink` for big diffs) | `/mc:review` (slug optional — resolved from feature bead) |
 | 4. Apply fixes (review + manual testing) | C | default → mid typer / fast typer | dispatcher `xhigh`, typers vary | `/mc:fix <description>` (per approved/observed fix) |
 | 5. Verify + merge         | B (resumed) | default            | `xhigh`                              | run tests, push, merge                       |
@@ -175,7 +175,8 @@ The command drives seven steps without stopping in the middle:
 4. **Write the plan** via `superpowers:writing-plans`. Plan saves to
    `.superpowers/plans/`. Reference the spec path and issue number in
    frontmatter. State chosen execution mode (inline vs SDD) and reason
-   in the plan.
+   in the plan, and write it as `execution: inline|sdd` in the plan's
+   frontmatter.
 5. **Pin feature state in beads** (when `bd` is on PATH). The feature bead's
    id mirrors the issue number (`<prefix>-<N>`); `bd create --id` plus comments
    pinning `slug:`, `spec:`, `plan:`, `review-note:` so downstream commands
@@ -204,8 +205,7 @@ selection) for a per-turn boost on top of the session level.
 
 **Session B · default model · `xhigh`**
 
-Start a *new* session (`claude` in a fresh terminal).
-For inline execution (the common case), paste:
+Start a *new* session (`claude` in a fresh terminal) and paste, for an inline or an SDD plan alike:
 
 ```
 /mc:execute
@@ -213,26 +213,24 @@ For inline execution (the common case), paste:
 
 `/mc:execute` resolves the plan path from the feature bead (created by
 `/mc:brainstorm` in Phase 1, with the plan path pinned as a
-comment), transitions the bead `open → in_progress`, runs
-`/superpowers:executing-plans` inline, and transitions
+comment), transitions the bead `open → in_progress`, runs the plan
+with the executor its `execution:` frontmatter names (`executing-plans`
+inline, or `subagent-driven-development`), and transitions
 `in_progress → awaiting_review` on a clean smoke pass. In repos
 without `.beads/`, it falls back to asking for the plan path
 explicitly. The slug argument is never needed — the wrapper figures
 out what to run from the current branch.
 
-…or, if SDD was recommended in Phase 1:
-
-```
-/superpowers:subagent-driven-development .superpowers/plans/<slug>.md
-```
-
-SDD intentionally bypasses `/mc:execute` because its per-task
-two-stage review carries its own status discipline; wrapping it would
-duplicate the gating.
+**One review per PR.** Both executors end with a whole-branch review of
+their own. `/mc:execute` skips it, because Phase 3's `/mc:review`
+reviews the PR in a fresh context. The executor's rulings (where it
+departed from the plan) and deferred minors go into the PR body
+instead, and `/mc:review` checks them. SDD's per-task reviews still
+run. (#109)
 
 ### Inline vs SDD — pick once, in Phase 1
 
-- **Inline** (`/mc:execute` → `executing-plans`) — most tasks are
+- **Inline** (`executing-plans`) — most tasks are
   mechanical/byte-exact (config, dotfiles, TOML/YAML/HTML fragments,
   cheatsheets). Skips per-task review token overhead.
 - **SDD** (`subagent-driven-development`) — most tasks are real code
@@ -240,6 +238,8 @@ duplicate the gating.
   Two-stage review (spec compliance, then code quality) earns its cost.
 - **Mixed plans:** start inline, switch to SDD only if subsequent
   tasks are heavier than the first.
+
+`/mc:execute` runs either: the plan's frontmatter says which (`execution: inline` or `execution: sdd`).
 
 ### Subagent tiers inside SDD
 
@@ -304,11 +304,12 @@ context. Run:
 /mc:review <slug>
 ```
 
-The command reads three inputs:
+The command reads four inputs:
 
 1. `.superpowers/plans/<slug>.md`
 2. `.superpowers/review-notes/<slug>.md`
 3. The PR diff (`gh pr diff <N>`)
+4. The PR body's `🧭 Rulings` and `🪶 Deferred minors` sections — what the executor decided and left deferred
 
 It produces a structured report:
 
@@ -463,7 +464,7 @@ of `/mc:brainstorm`. Tracked in martinciu/dotfiles#425.
 |---|---|
 | Session A: `/mc:brainstorm` | The same steps, in the autopilot session, which is the conductor |
 | Approve the plan; pick inline or SDD | Skipped. The conductor picks per the CLAUDE.md rule (quick-fix lane: always inline). Spec approval was the last gate |
-| Open session B, paste `/mc:execute` | A fresh subagent **E** runs `/mc:execute` (or SDD — see Phase 2) |
+| Open session B, paste `/mc:execute` | A fresh subagent **E** runs `/mc:execute` with the mode the conductor picked |
 | Open a fresh session C, paste `/mc:review` | A fresh subagent **R** runs `/mc:review` |
 | Reply "accept recommendations" to the review | The conductor sends R the same reply, via SendMessage (quick-fix lane: in R's brief instead — see Quick-fix run) |
 | C runs `/mc:fix` per approved finding | R does it, exactly as session C does today |
@@ -500,8 +501,6 @@ quick-fix factory) treats the issue as brainstormed.
 
 - the plan is always inline, and the full test suite runs once before
   the PR — every other test run is the task's targeted tests;
-- E skips `executing-plans`' own Final Review, because `/mc:review`
-  follows as the branch's one review;
 - R reviews alone: no parallel lens subagents, even where the project's
   review protocol asks for them; it applies the lens skills (and agent
   lenses' instructions) itself;
@@ -553,7 +552,8 @@ as filed at spec time.
 
 There is exactly **one review round**, as in the manual flow. Its fixes
 are checked by `/mc:fix`'s dispatcher and by Phase 5's tests and smoke
-test, not by a second review.
+test, not by a second review. The executor's own end-of-plan review
+doesn't run (see Phase 2).
 On the quick-fix lane the round has one reviewer, and R re-runs the
 tests and smoke test after its own fixes (see Quick-fix run).
 
@@ -644,7 +644,9 @@ State the choice in the plan in one sentence:
 - *"Inline — tasks are byte-exact TOML/HTML edits."*
 - *"SDD — each task is ~150 LOC of TS with branching logic."*
 
-Forces honesty about the call.
+Forces honesty about the call. Write it into the plan's frontmatter too
+(`execution: inline` or `execution: sdd`): `/mc:execute` reads it to
+pick the executor.
 
 ### Model + effort cheat-sheet
 
@@ -694,7 +696,7 @@ additionally pin per-feature state to bd:
   issue to mirror — and stay parented to `<prefix>-<N>`.
 - `/mc:execute` resolves the plan from the feature bead's `plan:`
   comment, transitions the feature `open → in_progress` at start, runs
-  `/superpowers:executing-plans` inline, transitions
+  the plan (inline or SDD), transitions
   `in_progress → awaiting_review` on a clean smoke pass.
 - `/mc:review` looks up the feature bead by branch label (slug arg
   optional), adds a `pr: #N` comment, and creates one child finding
@@ -825,7 +827,7 @@ gruppo issue rather than firefighting at upgrade time.
   diff.
 - **Fresh review-session eyes.** A reviewer who watched the
   brainstorm rationalises the same misses. A reviewer with only the
-  plan + note + diff catches drift.
+  plan + note + diff + the PR body's executor record catches drift.
 - **Two complementary fix streams, routed by session.** Formal review
   catches structural drift the diff makes visible; manual testing
   catches behavioural drift the diff makes invisible. Pre-PR smoke

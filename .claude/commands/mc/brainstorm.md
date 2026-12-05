@@ -85,7 +85,7 @@ Load `superpowers:writing-plans` and follow it to convert the spec into an imple
 - Plan file goes under `.superpowers/plans/` (gitignored — never `docs/superpowers/`, never committed).
 - Reference both the spec path and issue #$ARGUMENTS in the plan frontmatter.
 - Keep skill context loaded — task breakdowns should reflect the idiomatic patterns from the skills loaded in Step 2, not retrofit them later.
-- Apply the inline-vs-SDD guidance from `~/.claude/CLAUDE.md` when shaping tasks: state the chosen execution mode and reason in the plan.
+- Apply the inline-vs-SDD guidance from `~/.claude/CLAUDE.md` when shaping tasks: state the chosen execution mode and reason in the plan and write `execution: inline` or `execution: sdd` into its frontmatter — `/mc:execute` reads it to pick the executor.
 
 ## Step 5 — Pin feature state in beads (optional)
 
@@ -165,10 +165,10 @@ Confirm to the user:
    `.superpowers/review-notes/<slug>.md` (substitute the actual slug).
 4. **Execution-mode recommendation.** Based on the plan's task profile and
    the inline-vs-SDD guidance in `~/.claude/CLAUDE.md`, recommend one:
-   - **Inline** (`/superpowers:executing-plans`) — cheaper when most tasks
+   - **Inline** (`executing-plans`) — cheaper when most tasks
      are mechanical/byte-exact (TOML/YAML/HTML/config edits, dotfiles,
      cheatsheets). Skips SDD's per-task review token overhead.
-   - **SDD** (`/superpowers:subagent-driven-development`) — worth the
+   - **SDD** (`subagent-driven-development`) — worth the
      review-token overhead when tasks are real code with logic and
      judgment (~50–300 LOC per task, multi-file integration).
 
@@ -176,18 +176,25 @@ Confirm to the user:
    TOML edits" / "SDD — each task is ~150 LOC of TS with branching
    logic").
 
+   If the owner picks the other mode — at writing-plans' Execution
+   Handoff or after this recommendation — rewrite the plan's
+   `execution:` frontmatter to match before printing the command:
+   `/mc:execute` reads the mode from there.
+
 5. **Paste-ready command** for the execution session. Print the exact slash
    command in a fenced code block so it is one-click copyable. Format:
 
    ````
    ```
-   /superpowers:executing-plans .superpowers/plans/<slug>.md
+   /mc:execute
    ```
    ````
 
-   …or the `subagent-driven-development` equivalent if SDD was chosen.
-   Substitute the actual plan path. Remind the user to start a fresh
-   session first (`claude` in a fresh terminal) before pasting.
+   The same command runs either mode: `/mc:execute` reads the plan from
+   the feature bead and the mode from the plan's frontmatter (without
+   beads it asks for the plan path — give it `.superpowers/plans/<slug>.md`
+   with the actual slug). Remind the user to start a fresh session first
+   (`claude` in a fresh terminal) before pasting.
 
 Do not start implementation yourself.
 
