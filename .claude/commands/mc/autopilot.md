@@ -275,7 +275,7 @@ right after the `/mc:execute` paragraph:
   apply these decisions again to its new four lines —
   if they still show `PR: none`, **Stop**:
 
-      Smoke test isn't possible here — that's accepted. Transition the feature bead to awaiting_review and open the PR, with this line in its body: `Smoke test not run: <reason>`. Then end with the same four result lines.
+      Smoke test isn't possible here — that's accepted. Transition the feature bead to awaiting_review and open the PR as /mc:execute Step 5 says, with this line added to its body: `Smoke test not run: <reason>`. Then end with the same four result lines.
 
 - `STOP` other than `none`, or `SMOKE: failed` → **Stop**.
 - A PR number present → record it, and record any `SMOKE: not-run`

@@ -77,7 +77,8 @@ Read four inputs in order:
 
 If any of the first three inputs is missing, stop and tell the user which
 one — don't proceed on partial context. A PR body without the two
-sections (a PR opened by hand, or before `/mc:execute` wrote them) is not
+sections (a PR opened by hand, or before `/mc:execute` wrote them),
+or with `Record missing — …` under them, is not
 a stop: write `PR body carries no executor record` under **Clear** and
 review the rest.
 
@@ -120,6 +121,10 @@ Use the review-focus note's sections as the structure of your review:
   when it departs from the plan or note, otherwise `[lens]`); the rest
   go under **Clear** as reviewed.
 - `None.` under a heading means nothing to check, not a missing record.
+- For each line of the plan's `## Review Focus` section (when it has one),
+  check it deliberately: clear it or raise it. It lists the failure modes
+  the plan's tests don't exercise; the executor's end-of-plan review,
+  which `/mc:execute` skips, used to check it.
 
 Beyond the note, apply this project's standing review protocol if one exists.
 Check `CLAUDE.md` and `CLAUDE.local.md` (in the project root) for instructions

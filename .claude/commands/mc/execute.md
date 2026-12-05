@@ -96,6 +96,15 @@ format, to `.superpowers/pr-records/<plan-basename>.md` (outside the workspace, 
 the PR body from that file, and `/mc:review` checks the record in place
 of the skipped review. SDD's per-task reviews still run.
 
+As soon as the executor creates or resumes its ledger, append this line
+to it, so the rule survives compaction (the skills tell a compacted
+executor to trust the ledger):
+
+    Owner rule: no end-of-plan review — /mc:review follows; write the record to .superpowers/pr-records/<plan-basename>.md before deleting this workspace (/mc:execute Step 3).
+
+At `superpowers:finishing-a-development-branch`'s menu,
+take "Keep the branch as-is": Step 5 opens the PR.
+
 Follow the chosen skill exactly otherwise. Reminders that frequently
 get skipped:
 
@@ -161,7 +170,12 @@ The PR body carries the executor's record from
 
 They stand in for the end-of-plan review Step 3 skipped: `/mc:review`
 checks each ruling and decides whether each deferred minor can wait.
-Delete the record file once the PR is open.
+If the record file is missing, rebuild both lists from the ledger while
+this plan's workspace still exists; if it is gone too,
+write `Record missing — <why>` under both headings, never `None.`:
+`None.` tells `/mc:review` there was nothing to record.
+If a PR already exists for this branch, add the two sections to its body with `gh pr edit`
+instead of opening another. Delete the record file once the PR is open.
 
 ## Step 6 — Hand off to Phase 3
 
