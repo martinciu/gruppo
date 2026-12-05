@@ -79,9 +79,12 @@ check 12 block '{background_tasks: [{id: "a1", type: "subagent", status: "runnin
 # …and on a stop_hook_active re-entry.
 check 13 block '{background_tasks: [{id: "b1", type: "shell", status: "running", command: "gh pr checks 12"}],
                 stop_hook_active: true, last_assistant_message: "Waiting."}' 'gh pr checks 12'
-# The wait reason says how to wait in-turn and how to drop a stray task.
+# The wait reason says how to wait in-turn and how to drop a stray task:
+# TaskStop needs the task id, so the reason names it.
 check 14 block '{background_tasks: [{id: "m1", type: "monitor", status: "running", description: "tail -f x.log"}],
                 last_assistant_message: "Waiting."}' 'TaskStop'
+check 14b block '{background_tasks: [{id: "m1", type: "monitor", status: "running", description: "tail -f x.log"}],
+                 last_assistant_message: "Waiting."}' 'monitor m1: tail -f x.log'
 # A hostile description: quotes, backslash, newline, 2000 chars → still one valid block, reason under 1000 chars.
 check 15 block '{background_tasks: [{id: "a2", type: "subagent", status: "running",
                 description: ("say \"hi\" \\ then\nnext " + ("x" * 2000))}],

@@ -7,7 +7,7 @@ hooks:
         - type: command
           command: |
             jq -c 'if (.background_tasks | type) != "array" then empty
-              elif (.background_tasks | length) > 0 then {decision: "block", reason: ("Headless /mc:factory run: background work is still running: " + ([.background_tasks[] | ((.type // "task") + ": " + ((.description // .command // "") | .[0:120]))] | join("; ")) + ". claude -p tears background work down 10 minutes after a turn ends, so do not end this turn (factory.md Override D). Wait inside it: make a foreground Bash call perl -e \"sleep 120\" with timeout 150000, then check whether the result has arrived; repeat until it has, then continue with the next step of autopilot.md. If a running task is not one this run needs, stop it with TaskStop.")}
+              elif (.background_tasks | length) > 0 then {decision: "block", reason: ("Headless /mc:factory run: background work is still running: " + ([.background_tasks[] | ((.type // "task") + " " + ((.id // "?") | tostring) + ": " + ((.description // .command // "") | .[0:120]))] | join("; ")) + ". claude -p tears background work down 10 minutes after a turn ends, so do not end this turn (factory.md Override D). Wait inside it: make a foreground Bash call perl -e \"sleep 120\" with timeout 150000, then check whether the result has arrived; repeat until it has, then continue with the next step of autopilot.md. If a running task is not one this run needs, stop it with TaskStop, passing its id from the list above.")}
               else ((([(.last_assistant_message // "") | split("\n")[] | select(test("\\S"))] | last) // "") | startswith("FACTORY: ")) as $ok
               | if $ok then empty
                 else {decision: "block", reason: "Headless /mc:factory run: this turn would end without a FACTORY: line as its last line, and no background task is running to wake you. Follow factory.md. If the Step 7 summary is printed, end with the Override B line (FACTORY: merge-ready PR #<N>, or FACTORY: needs-you PR #<N> — <first item under Decide before merge>). If the run is stopped, print the Stop block, then FACTORY: stopped — <step>: <reason>. If a skill or subagent result just returned, continue now with the next step of autopilot.md."}
@@ -110,9 +110,10 @@ tears background work down 10 minutes after a turn ends: that killed
 3. Once it has, continue with the next step of `autopilot.md`.
 
 The Stop hook enforces this: it blocks every stop while
-`background_tasks` isn't empty, even after a `FACTORY:` line. A task the
-run doesn't need (a stray monitor or shell) → stop it with TaskStop
-rather than wait on it.
+`background_tasks` isn't empty, even after a `FACTORY:` line, and its
+reason lists each running task with its id. A task the run doesn't need
+(a stray monitor or shell) → stop it with TaskStop and that id rather
+than wait on it.
 
 The rule holds in an interactive resume too. The owner can interrupt the
 wait with Esc.
