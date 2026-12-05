@@ -16,9 +16,11 @@
 #
 #   scripts/e2e-factory-long-wait.sh [path/to/factory.md]
 #
-# Exits 0 (PASS) when the run outlived the 10-minute mark and its result
-# carries the subagent's token; otherwise prints the evidence and exits 1.
-# The temp project is removed on PASS and kept on FAIL.
+# Exits 0 (PASS) when the run lasted at least the subagent's 780 s of work,
+# its result carries the subagent's token, and the Stop hook blocked the
+# turn at least once (counted in the session transcript); otherwise prints
+# the evidence and exits 1. The temp project is removed on PASS and kept on
+# FAIL.
 set -u
 
 if [ $# -ge 1 ]; then
@@ -97,10 +99,31 @@ elapsed=$((end - start))
 
 result=$(jq -r '.result // empty' "$tmp/out.json" 2>/dev/null)
 
+# Count the Stop hook's background-work blocks in the session transcript,
+# found by session id so the temp path needn't be encoded. Only
+# hook_blocking_error attachments count: every stop_hook_summary record
+# carries the hook's command text, so a plain grep for the reason would
+# also count runs where the hook allowed the stop. A missing session id
+# or transcript counts as 0.
+blocks=0
+sid=$(jq -r '.session_id // empty' "$tmp/out.json" 2>/dev/null)
+if [ -n "$sid" ]; then
+  transcript=$(find "$HOME/.claude/projects" -name "$sid.jsonl" 2>/dev/null | head -1)
+  if [ -n "$transcript" ]; then
+    blocks=$(jq -Rn '[inputs | fromjson? | select(.type == "attachment"
+        and .attachment.type == "hook_blocking_error"
+        and ((.attachment.blockingError.blockingError // "") | tostring
+             | startswith("Headless /mc:factory run: background work is still running")))]
+      | length' "$transcript" 2>/dev/null)
+    blocks=${blocks:-0}
+  fi
+fi
+
 # The conductor knows the token from its own prompt, so only a RESULT:
 # line carrying it counts as the subagent's reply having arrived.
-if printf '%s\n' "$result" | grep -q "^RESULT: .*$token" && [ "$elapsed" -ge 600 ]; then
+if printf '%s\n' "$result" | grep -q "^RESULT: .*$token" && [ "$elapsed" -ge 780 ] && [ "$blocks" -ge 1 ]; then
   echo "PASS e2e-factory-long-wait (${elapsed}s)"
+  echo "stop-hook blocks: $blocks"
   rm -rf "$tmp"
   exit 0
 fi
@@ -109,7 +132,10 @@ echo "FAIL e2e-factory-long-wait"
 echo "elapsed: ${elapsed}s"
 echo "claude rc: $rc"
 echo "token: $token"
+echo "stop-hook blocks: $blocks"
 echo "last 15 lines of .result:"
 printf '%s\n' "$result" | tail -15
+echo "last 5 lines of err.log:"
+tail -5 "$tmp/err.log"
 echo "kept: $tmp"
 exit 1
