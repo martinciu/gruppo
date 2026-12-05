@@ -491,7 +491,10 @@ out-of-scope list names only design questions and large changes, so
 the review doesn't turn the same defect in a sibling file into another
 follow-up. Nobody sees that spec before the PR, so the conductor files
 each out-of-scope item as a "needs brainstorm" follow-up right after
-writing it (see Follow-up issues).
+writing it (see Follow-up issues). If you answer the conductor's
+question with "this needs a brainstorm after all", it removes the
+`quick-fix` label and brainstorms with you, so a later re-run (and the
+quick-fix factory) treats the issue as brainstormed.
 
 **Quick-fix run.** The rest of a quick-fix run is lighter too (#108):
 

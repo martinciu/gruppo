@@ -98,6 +98,8 @@ reviewer, and the reviewer verifies and pushes its own fixes.
    the issue's labels with `gh issue view <N> --json labels`. The issue
    carries `quick-fix` → `lane` is `quick-fix`. Otherwise, or when the
    lookup fails → `lane` is `interactive`, and Steps 3–7 run in full.
+   An earlier run's Step 1 removed the label if the owner redirected the
+   issue to a brainstorm and the removal succeeded.
 
    **Determining `mode` on the shortcut:**
    - on the quick-fix lane, `inline`, whatever the plan says;
@@ -156,8 +158,15 @@ owner's first touch is the PR.
    - more than one reasonable change reaches the Expected behaviour.
 
    Continue here with the owner's answer. If the answer is that the issue
-   needs a brainstorm after all, record `lane` as `interactive` and go to
-   the interactive lane.
+   needs a brainstorm after all, first remove its `quick-fix` label, so
+   the label stays true for a later re-run's Step 0 shortcut and for the
+   quick-fix factory:
+
+       gh issue edit <N> --remove-label quick-fix
+
+   If that command fails, tell the owner in one line to remove the label
+   by hand. Either way, record the outcome (`removed` or `failed`) for
+   Step 7, record `lane` as `interactive` and go to the interactive lane.
 3. **Write the spec** to `.superpowers/specs/<slug>.md`, with the slug
    in the same `YYYY-MM-DD-<topic>` form a brainstorm uses, the issue
    referenced in its frontmatter as `brainstorm.md` Step 3 requires, and
@@ -241,8 +250,10 @@ No human gates from here on.
 5. Record for the later steps: `slug`, `plan_path`, `note_path`,
    `feature_id` (may be empty), `mode` (`inline` or `sdd`), `lane`
    (`quick-fix` or `interactive`), the issue number (resolved in
-   Step 0) and the spec-time follow-ups (the issues the quick-fix
-   lane's step 3 filed or linked; none on the interactive lane).
+   Step 0), the spec-time follow-ups (the issues the quick-fix lane's
+   step 3 filed or linked; none on the interactive lane) and, when the
+   owner redirected a quick-fix issue to a brainstorm, the label-removal
+   outcome (`removed` or `failed`).
 
 ## Step 3 — Execute
 
@@ -636,6 +647,10 @@ What goes under each heading:
   `quick-fix lane — spec written from the issue, no brainstorm`; on a
   run that entered through the Step 0 plan-exists shortcut, add
   `quick-fix lane — resumed from an existing plan` instead.
+  On a run the owner redirected from the quick-fix lane to a brainstorm,
+  add `quick-fix label removed — redirected to a brainstorm`, or
+  `quick-fix label removal failed — remove it by hand` when the edit
+  failed.
 - **✅ Fixed** — the FIXED lines.
 - **📌 Follow-up issues** — the FILED lines with their classification,
   plus the LINKED lines (duplicates linked instead of filed). On the
