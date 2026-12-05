@@ -60,7 +60,7 @@ Without beads, or `$feature_id` is empty: use `$ARGUMENTS`. If
 `$ARGUMENTS` is also empty, stop and ask the user for a slug. Do not
 fall back silently.
 
-Read three inputs in order:
+Read four inputs in order:
 
 1. `$plan_path` (or `.superpowers/plans/$slug.md`) — the plan.
 2. `$note_path` (or `.superpowers/review-notes/$slug.md`) — the
@@ -69,9 +69,17 @@ Read three inputs in order:
 3. The PR diff. If a PR is open for the current branch, use `gh pr view
    --json number,title,headRefName,body` to locate it and `gh pr diff
    <number>` for the diff; if not, ask which PR number to review.
+4. The PR body's `## 🧭 Rulings` and `## 🪶 Deferred minors` sections
+   (from the same `gh pr view … body`) — the executor's record: where it
+   departed from the plan, and the minors its own reviews left
+   deferred. `/mc:execute` writes them in place of the executor's
+   end-of-plan review, which it skips because this review follows.
 
-If any of the three inputs is missing, stop and tell the user which one
-— don't proceed on partial context.
+If any of the first three inputs is missing, stop and tell the user which
+one — don't proceed on partial context. A PR body without the two
+sections (a PR opened by hand, or before `/mc:execute` wrote them) is not
+a stop: write `PR body carries no executor record` under **Clear** and
+review the rest.
 
 ## Pin PR number to the feature bead (optional)
 
@@ -104,6 +112,14 @@ Use the review-focus note's sections as the structure of your review:
 - For each **deferred item**, suppress yourself — do not flag as missing.
 - For each **risk to probe**, look harder than usual and either clear it or
   raise it as a question.
+- For each **ruling** in the PR body, check that the call holds against
+  the plan and the review-note. A ruling that doesn't hold is a
+  `[drift]` finding; one that holds goes under **Clear**.
+- For each **deferred minor** in the PR body, decide whether it can
+  wait. One that shouldn't ship as it is becomes a finding (`[drift]`
+  when it departs from the plan or note, otherwise `[lens]`); the rest
+  go under **Clear** as reviewed.
+- `None.` under a heading means nothing to check, not a missing record.
 
 Beyond the note, apply this project's standing review protocol if one exists.
 Check `CLAUDE.md` and `CLAUDE.local.md` (in the project root) for instructions
@@ -129,7 +145,8 @@ Produce a single review report with two sections:
      not as a sort key or numbering axis,
    - an origin tag — `[drift]` for divergences from the plan or
      review-focus note, `[lens]` for output from project-specific reviewers
-     (if the project has a review protocol per above) — also metadata only,
+     (if the project has a review protocol per above) or a deferred minor
+     from the PR body that you raise — also metadata only,
    - a file:line citation.
 
    **One pattern, one finding.** When what you found is one instance of a
