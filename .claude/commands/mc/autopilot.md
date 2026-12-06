@@ -280,6 +280,7 @@ E's brief — substitute every `<…>`:
 
     Invoke `/mc:execute` via the Skill tool and follow it. Execution mode: `<mode>` — use it, whatever the plan's own `execution:` says. If it asks for the plan path, it is `<plan_path>`. If the Skill tool can't resolve `/mc:execute`, Read `~/.claude/commands/mc/execute.md` and follow it instead.
 
+    Named smoke command: when a smoke test of your change isn't possible here and the project's CLAUDE.md names a smoke command for the area you changed, that command is the smoke test — run it. Its pass is `SMOKE: passed`; its failure is a failed smoke test. It covers only its own area: a changed area with no named command and no possible smoke test keeps SMOKE at not-run, with that area in the reason.
     Report SMOKE as not-run when a smoke test isn't possible here, and as failed only when it ran, failed, and you couldn't fix it inline. A smoke test that isn't possible is not a STOP: report `SMOKE: not-run: <reason>` with `STOP: none`, and leave the bead and the PR as /mc:execute leaves them. Use STOP for anything else that halted you: a design flaw in the plan, an unrecoverable test failure, or a question you need answered.
     When superpowers:finishing-a-development-branch presents its menu, the owner's answer is "Keep the branch as-is": /mc:execute's own Steps 4–5 transition the bead and open the PR. The base branch is the repo's default branch. Never merge locally and never discard the branch.
     End your final message with exactly these four lines:
@@ -410,7 +411,7 @@ two changes:
 
 - its line `- Commit the fixes. Do not push.` becomes:
 
-      - Commit the fixes. If you committed anything: run the full test suite once, smoke-test the golden path plus what the fixes changed, and fix trivial findings inline and commit. If a smoke test isn't possible here, make sure the PR body carries `Smoke test not run: <reason>` (add it with gh pr edit if it's missing). Then push the branch (a no-op push is fine).
+      - Commit the fixes. If you committed anything: run the full test suite once, smoke-test the golden path plus what the fixes changed, and fix trivial findings inline and commit. Named smoke command: when a smoke test of your change isn't possible here and the project's CLAUDE.md names a smoke command for the area you changed, that command is the smoke test — run it. Its pass is `SMOKE: passed`; its failure is a failed smoke test. It covers only its own area: a changed area with no named command and no possible smoke test keeps SMOKE at not-run, with that area in the reason. If SMOKE is not-run, make sure the PR body carries `Smoke test not run: <reason>` (add it with gh pr edit if it's missing). Then push the branch (a no-op push is fine).
 
 - after its five result-line formats, append:
 
@@ -475,7 +476,9 @@ smoke-tested and pushed in Step 4. Go to **Step 6**.
 
 Resume E via SendMessage with this exact message:
 
-    Phase 5: any review fixes are committed locally in this worktree (there may be none). Re-run the full test suite; do a final smoke test of the golden path plus what the fixes changed (if a smoke test isn't possible here, make sure the PR body carries `Smoke test not run: <reason>` — add it with gh pr edit if it's missing); fix trivial findings inline and commit; push the branch (a no-op push is fine). End with these three lines:
+    Phase 5: any review fixes are committed locally in this worktree (there may be none). Re-run the full test suite; do a final smoke test of the golden path plus what the fixes changed; fix trivial findings inline and commit; push the branch (a no-op push is fine).
+    Named smoke command: when a smoke test of your change isn't possible here and the project's CLAUDE.md names a smoke command for the area you changed, that command is the smoke test — run it. Its pass is `SMOKE: passed`; its failure is a failed smoke test. It covers only its own area: a changed area with no named command and no possible smoke test keeps SMOKE at not-run, with that area in the reason.
+    If SMOKE is not-run, make sure the PR body carries `Smoke test not run: <reason>` (add it with gh pr edit if it's missing). End with these three lines:
     PUSHED: <sha of the remote branch head, equal to local HEAD> | failed: <reason>
     TESTS: pass | fail: <reason>
     SMOKE: passed | not-run: <reason> | failed: <reason>
