@@ -20,12 +20,22 @@ This run's issue argument: "$ARGUMENTS".
 That line is the only place this file names its own argument; below, it
 is `<issue>`. When this file is Read instead of invoked as a command, that
 line shows the bare placeholder, and `<issue>` is the issue number the prompt
-names. If `<issue>` is empty, Stop at once, printing:
+names. `<issue>` is the argument's **first word**. A second word `resume`
+turns on resume mode (see Resume mode below). Any other second word, or a
+third word, is an unknown argument. If `<issue>` is empty, Stop at once,
+printing:
 
     ⏸ autopilot stopped — Step 0: no issue number
     <one state line: the branch; nothing done>
     Which issue should this run take?
     FACTORY: stopped — Step 0: no issue number
+
+If the argument is unknown, Stop at once the same way, printing:
+
+    ⏸ autopilot stopped — Step 0: unknown argument
+    <one state line: the branch; nothing done>
+    Which issue should this run take?
+    FACTORY: stopped — Step 0: unknown argument
 
 You run **one `/mc:autopilot` run for issue `<issue>`, headless.** The
 quick-fix factory daemon (dotfiles `quickfix-factory`) starts you with
@@ -125,6 +135,23 @@ than wait on it.
 
 The rule holds in an interactive resume too. The owner can interrupt the
 wait with Esc.
+
+## Resume mode
+
+With `resume`, this conversation already ran `/mc:factory <issue>`, and the
+daemon judged its last run cut short by infrastructure (an API error,
+actions auto mode couldn't check, actions denied while auto mode was
+unavailable) or by a cut-short process. **Any `FACTORY:` line that run
+printed (`stopped …`, `needs-you …`) is void**: infrastructure caused it
+(the Stop hook forces an rc-0 run to print one even when its actions were
+denied). Don't reprint it: Override D's "print that whole final message
+again" doesn't apply to it.
+
+Don't restart autopilot at Step 0, and don't re-read `autopilot.md` from
+the top as a new run. Check where the run stands (working tree, branch, PR,
+beads), run again any denied action that is still needed, and continue from
+the step where it stopped, as Interactive resume prescribes. All four
+overrides apply; the run ends with a fresh `FACTORY:` line of its own.
 
 ## Interactive resume
 
