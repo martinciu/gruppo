@@ -98,8 +98,10 @@ reviewer, and the reviewer verifies and pushes its own fixes.
    the issue's labels with `gh issue view <N> --json labels`. The issue
    carries `quick-fix` → `lane` is `quick-fix`. Otherwise, or when the
    lookup fails → `lane` is `interactive`, and Steps 3–7 run in full.
-   An earlier run's Step 1 removed the label if the owner redirected the
-   issue to a brainstorm and the removal succeeded.
+   The label is current unless a removal failed: an earlier run's Step 1
+   removed it if the owner redirected the issue to a brainstorm, and a
+   brainstorm held by hand removed it at the spec approval
+   (`brainstorm.md` Step 3) unless the owner said to keep it.
 
    **Determining `mode` on the shortcut:**
    - on the quick-fix lane, `inline`, whatever the plan says;
@@ -167,6 +169,9 @@ owner's first touch is the PR.
    If that command fails, tell the owner in one line to remove the label
    by hand. Either way, record the outcome (`removed` or `failed`) for
    Step 7, record `lane` as `interactive` and go to the interactive lane.
+   `brainstorm.md` Step 3 reads the labels again at the spec approval:
+   when the label is gone by then, or that step removes it, the outcome
+   becomes `removed`.
 3. **Write the spec** to `.superpowers/specs/<slug>.md`, with the slug
    in the same `YYYY-MM-DD-<topic>` form a brainstorm uses, the issue
    referenced in its frontmatter as `brainstorm.md` Step 3 requires, and

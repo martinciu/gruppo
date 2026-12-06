@@ -76,6 +76,36 @@ Follow `superpowers:brainstorming` exactly. Reminders that frequently get skippe
 - The spec goes under `.superpowers/specs/` — never `docs/superpowers/`, never committed.
 - Reference issue #$ARGUMENTS in the spec frontmatter so it can be traced.
 
+**The `quick-fix` label at spec approval.** `quick-fix` means the issue
+needs no brainstorm, so a spec the owner approves in this conversation
+takes the label off. `<N>` is the issue number from Step 1.
+
+1. Before you ask the owner to approve the spec or its short design,
+   read the issue's labels:
+
+       gh issue view <N> --json labels
+
+   Go on to item 2 only when `quick-fix` is among them. Otherwise this
+   rule is done: ask for the approval as usual.
+2. End the approval request with this line:
+
+       Approving removes the `quick-fix` label from #<N>, because the issue was brainstormed. Say "keep the label" to leave it on.
+
+3. When the owner approves: if they said to keep the label, in the
+   approval or earlier in this conversation, leave it on. Otherwise
+   remove it:
+
+       gh issue edit <N> --remove-label quick-fix
+
+   Only the owner's word keeps the label.
+4. Print one line with the outcome: `quick-fix label removed from #<N>`
+   or `quick-fix label kept on #<N>`.
+
+If a `gh` command here fails, tell the owner in one line to check the
+`quick-fix` label on #<N> by hand, skip what is left of this rule, and
+carry on with the approval or with Step 4. The label never holds up the
+spec.
+
 Do **not** stop here. Once the spec is written and the user has confirmed it captures intent, continue to Step 4.
 
 ## Step 4 — Write the plan
