@@ -71,3 +71,18 @@ spine" for setup and behaviour.
 
 In repos without `.beads/`, the commands behave exactly as documented —
 no extra prompts.
+
+## Smoke-exempt paths
+
+No smoke test is possible for a change to these paths. `/mc:autopilot`
+reads this list from a PR's base branch (its Step 7): when every file the
+PR changes is listed here, its `Smoke test not run` gap is exempt and is
+not raised for the owner's decision.
+
+- `.claude/commands/` — a command file goes live only after merge
+  (`~/.claude/commands/mc` links to the primary checkout on `main`), so
+  its smoke test is the first live run.
+- `README.md` — docs.
+
+`CLAUDE.md` is left off on purpose: a PR that edits this list always has
+its gap raised.
