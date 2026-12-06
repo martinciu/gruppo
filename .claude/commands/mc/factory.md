@@ -95,8 +95,10 @@ After printing autopilot's Step 7 summary, add one last line:
 
       FACTORY: needs-you PR #<N> — <the first item under that heading>
 
-  A smoke gap alone (`Smoke test not run: …`) is such an item: it yields
-  `needs-you`, never `merge-ready`.
+  A raised smoke gap (`Smoke test not run: …` under that heading) is
+  such an item: alone it yields `needs-you`. An exempt smoke gap is
+  listed under `### 🔗 PR` instead (autopilot's Step 7 decides which),
+  so alone it yields `merge-ready`.
 
 `<N>` is the PR number in the summary's title.
 
