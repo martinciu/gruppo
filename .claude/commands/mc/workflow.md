@@ -482,7 +482,7 @@ skips the brainstorm and starts at execute — "brainstormed by hand
 yesterday, run the rest now". The issue's labels still pick the lane. A
 hand brainstorm on a `quick-fix` issue removes the label when you
 approve the spec, so this entry runs the full pipeline on the
-brainstormed plan. If you said "keep the label" at that approval, it
+brainstormed plan. If you said "keep the label" in that brainstorm, it
 runs the light one (see Quick-fix run).
 
 **Quick-fix entry.** When the issue carries the `quick-fix` label,
