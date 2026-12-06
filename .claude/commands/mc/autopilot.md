@@ -25,7 +25,9 @@ reviewer, and the reviewer verifies and pushes its own fixes.
   gates with the policy written in this file, and **report**.
 - You **never write, review or fix code**, and never read diffs. You read
   subagents' result lines, bead state and `gh` status, plus, in Step 6,
-  the workflows' triggers and the PR's changed file names. Nothing else.
+  the workflows' triggers and the PR's changed file names, and, in
+  Step 7, the base branch's smoke-exempt list and those file names
+  again. Nothing else.
   This keeps the brainstorm out of the code and the reviewer's eyes fresh.
 - The manual `/mc:*` workflow is untouched. This command drives the same
   command files (`brainstorm.md`, `review-note.md`, `/mc:execute`,
@@ -619,8 +621,34 @@ Stop conditions:
 
 ## Step 7 — Summary
 
-The end of a clean run. Print the summary in this shape, omitting any
-empty section:
+The end of a clean run.
+
+**A recorded smoke gap is raised or exempt.** Decide which before
+printing; with no smoke gap recorded, skip this. The gap is **exempt**
+only when every file the PR changes is on the repo's smoke-exempt list.
+In every other case it is **raised**.
+
+1. Read the list from the PR's base branch, fetched now. The working
+   tree and the `CLAUDE.md` this session loaded at its start can carry
+   the run's own edits, so neither counts:
+
+       base=$(gh pr view <N> --json baseRefName -q .baseRefName)
+       git fetch -q origin "$base" && git show "origin/$base:CLAUDE.md"
+
+   The list is that file's section headed `Smoke-exempt paths`: each
+   bullet starts with one path in backticks. No file, no such section,
+   no bullet or a failed command → **raised**.
+2. Get the PR's changed file names, a rename under both its names:
+
+       gh api "repos/{owner}/{repo}/pulls/<N>/files" --paginate \
+         --jq '.[] | .filename, (.previous_filename // empty)'
+
+   A failed command or an empty result → **raised**.
+3. A listed path covers a name when it equals the name, or when it ends
+   in `/` and the name starts with it. Every name covered → **exempt**.
+   One name uncovered, or any doubt → **raised**.
+
+Print the summary in this shape, omitting any empty section:
 
     ## 🛬 Autopilot finished — PR #<N> ready for your merge
     ### ⚠️ Decide before merge
@@ -633,10 +661,12 @@ empty section:
 What goes under each heading:
 
 - **⚠️ Decide before merge** — first, so it can't be missed:
-  `Smoke test not run: <reason>` if a smoke gap was recorded; every 🔴
+  `Smoke test not run: <reason>` for a raised smoke gap; every 🔴
   among the FILED, LINKED and DROPPED lines; every UNFIXABLE line.
 - **🔗 PR** — the link, plus `CI green`, `no CI configured` or
-  `no CI for this PR — <reason>`. On the quick-fix lane, add
+  `no CI for this PR — <reason>`. For an exempt smoke gap, add
+  `Smoke test not run (smoke-exempt paths only): <reason>`. On the
+  quick-fix lane, add
   `quick-fix lane — spec written from the issue, no brainstorm`; on a
   run that entered through the Step 0 plan-exists shortcut, add
   `quick-fix lane — resumed from an existing plan` instead.
