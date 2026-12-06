@@ -171,7 +171,10 @@ The command drives seven steps without stopping in the middle:
    + `query-docs`. Load `superpowers:brainstorming` last.
 3. **Brainstorm → spec** following `superpowers:brainstorming` exactly.
    One clarifying question at a time. No code, no design, no plan until
-   intent is locked. Spec saves to `.superpowers/specs/`.
+   intent is locked. Spec saves to `.superpowers/specs/`. On an issue
+   labelled `quick-fix`, approving the spec removes the label unless
+   you say "keep the label": a brainstormed issue no longer "needs no
+   brainstorm".
 4. **Write the plan** via `superpowers:writing-plans`. Plan saves to
    `.superpowers/plans/`. Reference the spec path and issue number in
    frontmatter. State chosen execution mode (inline vs SDD) and reason
@@ -476,7 +479,11 @@ of `/mc:brainstorm`. Tracked in martinciu/dotfiles#425.
 **Plan-exists entry.** When the feature bead already carries `plan:` and
 `review-note:` pins whose files exist, and no PR is open, autopilot
 skips the brainstorm and starts at execute — "brainstormed by hand
-yesterday, run the rest now".
+yesterday, run the rest now". The issue's labels still pick the lane. A
+hand brainstorm on a `quick-fix` issue removes the label when you
+approve the spec, so this entry runs the full pipeline on the
+brainstormed plan. If you said "keep the label" at that approval, it
+runs the light one (see Quick-fix run).
 
 **Quick-fix entry.** When the issue carries the `quick-fix` label,
 there is no brainstorm conversation. The conductor checks the issue's
