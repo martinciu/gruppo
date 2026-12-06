@@ -77,7 +77,8 @@ no extra prompts.
 No smoke test is possible for a change to these paths. `/mc:autopilot`
 reads this list from a PR's base branch (its Step 7): when every file the
 PR changes is listed here, its `Smoke test not run` gap is exempt and is
-not raised for the owner's decision.
+not raised for the owner's decision. An entry is a file path, or a
+directory ending in a slash; globs don't work.
 
 - `.claude/commands/` — a command file goes live only after merge
   (`~/.claude/commands/mc` links to the primary checkout on `main`), so

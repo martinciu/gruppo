@@ -645,8 +645,9 @@ In every other case it is **raised**.
 
    A failed command or an empty result → **raised**.
 3. A listed path covers a name when it equals the name, or when it ends
-   in `/` and the name starts with it. Every name covered → **exempt**.
-   One name uncovered, or any doubt → **raised**.
+   in `/` and the name starts with it. A listed path is compared
+   literally, never as a glob. Every name covered → **exempt**. One
+   name uncovered, or any doubt → **raised**.
 
 Print the summary in this shape, omitting any empty section:
 

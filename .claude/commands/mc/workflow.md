@@ -563,15 +563,20 @@ Smoke test **not possible → continue, flagged in the PR body and at the top of
 
 Two refinements (#119):
 
-- **Named smoke command.** Before a run reports "not possible": a smoke
+- **Named smoke command.** A fallback, for a change that can't be
+  smoke-tested directly: before the run reports "not possible", a smoke
   command the project's `CLAUDE.md` names for the changed area is the
-  smoke test, and its pass counts as a passed smoke test.
+  smoke test, and its pass counts as a passed smoke test. It covers only
+  its own area: a changed area with no named command and no possible
+  smoke test still leaves the gap.
 - **Smoke-exempt paths.** A repo may list, in a `Smoke-exempt paths`
   section of its `CLAUDE.md`, the paths that have no possible smoke
-  test. When every file the PR changes is on that list, the gap stays in
-  the PR body and moves from "Decide before merge" to the summary's PR
-  line, and `/mc:factory` reports `merge-ready`. The list is read from
-  the PR's base branch, so a run can't excuse its own gap.
+  test: one bullet per path, a file path or a directory ending in `/`,
+  no globs. When every file the PR changes is on that list, the gap
+  stays in the PR body and moves from "Decide before merge" to the
+  summary's PR line, and, when nothing else needs a decision,
+  `/mc:factory` reports `merge-ready`. The list is read from the PR's
+  base branch, so a run can't excuse its own gap.
 
 ### Effort
 
